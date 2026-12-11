@@ -1,0 +1,153 @@
+"""Exercise the normal browser entry point against the live local test server."""
+
+import json
+import re
+from collections.abc import Iterator
+from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
+
+import pytest
+from playwright.sync_api import Browser, Page, Route, expect, sync_playwright
+
+
+@pytest.fixture(scope="module")
+def chromium() -> Iterator[Browser]:
+    with sync_playwright() as playwright, playwright.chromium.launch(headless=True) as browser:
+        yield browser
+
+
+def enter_request(page: Page, role: str, location: str) -> None:
+    page.get_by_role("textbox", name="Job title").fill(role)
+    page.get_by_role("textbox", name="Location").fill(location)
+    page.get_by_role("button", name="Start investigation").click()
+
+
+def test_clear_request_renders_evidence_and_downloads(
+    app_url: str, chromium: Browser, tmp_path: Path
+) -> None:
+    page = chromium.new_page(viewport={"width": 1280, "height": 900}, accept_downloads=True)
+    urls: list[str] = []
+    errors: list[str] = []
+    page.on("request", lambda request: urls.append(request.url))
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    try:
+        page.goto(app_url)
+        page.get_by_role("textbox", name="Currency").fill("usd")
+        enter_request(page, "Software Engineer", "San Francisco")
+
+        expect(page.get_by_role("status")).to_have_text("Complete", timeout=15_000)
+        expect(page.get_by_role("heading", name="Software Engineer", exact=True)).to_be_visible()
+        expect(page.get_by_role("heading", name="Clarify the request")).to_have_count(0)
+        expect(page.get_by_role("heading", name="Hiring outlook")).to_be_visible()
+        expect(page.get_by_role("heading", name="Recommendations")).to_be_visible()
+        expect(page.get_by_text(re.compile(r"(High|Medium|Low) confidence")).first).to_be_visible()
+
+        evidence_link = page.get_by_role("link", name=re.compile(r"Source postings for")).first
+        evidence_link.click()
+        expect(page.get_by_role("heading", name="Source postings")).to_be_focused()
+        expect(page.locator("#source-postings a").first).to_be_visible()
+        expect(page.get_by_role("button", name="Show all postings")).to_be_visible()
+        page.get_by_role("button", name="Show all postings").click()
+        expect(page.get_by_role("button", name="Show all postings")).to_be_hidden()
+
+        with page.expect_download() as json_result:
+            page.get_by_role("link", name="JSON brief").click()
+        json_path = tmp_path / "brief.json"
+        json_result.value.save_as(json_path)
+        brief = json.loads(json_path.read_text(encoding="utf-8"))
+        assert brief["request"]["role"] == "Software Engineer"
+        assert brief["request"]["currency"] == "USD"
+        assert brief["run_notes"]["clarifications"] == []
+        assert brief["evidence"]
+
+        with page.expect_download() as markdown_result:
+            page.get_by_role("link", name="Markdown brief").click()
+        markdown_path = tmp_path / "brief.md"
+        markdown_result.value.save_as(markdown_path)
+        markdown = markdown_path.read_text(encoding="utf-8")
+        assert "Software Engineer" in markdown
+        assert "San Francisco" in markdown
+
+        page.reload()
+        expect(page.get_by_role("status")).to_have_text("Complete")
+        assert not errors
+        assert {urlsplit(url).netloc for url in urls} == {urlsplit(app_url).netloc}
+    finally:
+        page.close()
+
+
+def test_ambiguous_request_survives_reload_and_resumes_on_mobile(app_url: str, chromium: Browser) -> None:
+    page = chromium.new_page(
+        viewport={"width": 375, "height": 812},
+        is_mobile=True,
+        has_touch=True,
+        reduced_motion="reduce",
+    )
+    try:
+        page.goto(app_url)
+        page.keyboard.press("Tab")
+        expect(page.get_by_role("link", name="Skip to workspace")).to_be_focused()
+        page.keyboard.press("Enter")
+        expect(page.get_by_role("main")).to_be_focused()
+        enter_request(page, "Engineer", "Texas")
+        expect(page.get_by_role("status")).to_have_text("Needs input", timeout=15_000)
+        expect(page.get_by_role("heading", name="Clarify the request")).to_be_focused()
+        run_id = parse_qs(urlsplit(page.url).query)["run"][0]
+        expect(page.locator("#clarification-form input")).to_have_count(2)
+
+        page.reload()
+        expect(page.get_by_role("status")).to_have_text("Needs input")
+        page.locator('#clarification-form input[name="role"]').fill("Software Engineer")
+        page.locator('#clarification-form input[name="location"]').fill("Austin, TX")
+        page.get_by_role("button", name="Continue investigation").click()
+        expect(page.get_by_role("status")).to_have_text("Complete", timeout=15_000)
+        expect(page.get_by_role("heading", name="Software Engineer", exact=True)).to_be_focused()
+        expect(page.locator("#brief-location")).to_have_text("Austin, TX")
+        expect(page.locator("#notes")).to_contain_text("Austin, TX")
+        assert parse_qs(urlsplit(page.url).query)["run"] == [run_id]
+        assert page.evaluate("document.documentElement.scrollWidth === window.innerWidth")
+
+        page.get_by_role("link", name="New investigation").click()
+        expect(page.get_by_role("status")).to_have_text("Ready")
+        expect(page.get_by_role("textbox", name="Job title")).to_have_value("")
+        assert "run" not in parse_qs(urlsplit(page.url).query)
+    finally:
+        page.close()
+
+
+def test_failed_submission_keeps_request_and_can_be_retried(app_url: str, chromium: Browser) -> None:
+    page = chromium.new_page()
+    idempotency_keys: list[str | None] = []
+
+    def lose_first_request(route: Route) -> None:
+        idempotency_keys.append(route.request.header_value("idempotency-key"))
+        if len(idempotency_keys) == 1:
+            route.abort("failed")
+        else:
+            route.continue_()
+
+    page.route("**/api/runs", lose_first_request)
+    try:
+        page.goto(app_url)
+        role = page.get_by_role("textbox", name="Job title")
+        location = page.get_by_role("textbox", name="Location")
+        submit = page.get_by_role("button", name="Start investigation")
+        role.fill("Software Engineer")
+        submit.click()
+        expect(location).to_be_focused()
+        assert not idempotency_keys
+
+        location.fill("San Francisco")
+        submit.click()
+        message = page.get_by_role("alert")
+        expect(message).to_contain_text("Could not reach Talent Scout")
+        expect(message).to_be_focused()
+        expect(role).to_have_value("Software Engineer")
+        expect(location).to_have_value("San Francisco")
+
+        submit.click()
+        expect(page.get_by_role("status")).to_have_text("Complete", timeout=15_000)
+        assert len(idempotency_keys) == 2
+        assert idempotency_keys[0] and idempotency_keys[0] == idempotency_keys[1]
+    finally:
+        page.close()

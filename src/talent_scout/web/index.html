@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="description" content="Investigate demand, compensation, and skills from job postings.">
+  <title>Talent Scout | Hiring market brief</title>
+  <link rel="stylesheet" href="/assets/app.css">
+  <script src="/assets/app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#workspace">Skip to workspace</a>
+  <header class="masthead">
+    <div class="masthead-inner page-width">
+      <a href="/" class="brand">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span>Talent Scout</span>
+      </a>
+      <a class="text-action" href="/" id="new-investigation" hidden>
+        <span class="plus-icon" aria-hidden="true"></span>New investigation
+      </a>
+    </div>
+  </header>
+
+  <main class="page-width" id="workspace" tabindex="-1">
+    <section class="intro" aria-labelledby="intro-title">
+      <div class="intro-copy">
+        <h1 id="intro-title">Hiring market brief</h1>
+        <p>Investigate demand, compensation, and skills from job postings for a role and location.</p>
+      </div>
+      <div class="scope-plot" aria-hidden="true">
+        <span class="scope-ring scope-ring-outer"></span>
+        <span class="scope-ring scope-ring-middle"></span>
+        <span class="scope-ring scope-ring-inner"></span>
+        <span class="scope-point scope-point-origin"></span>
+        <span class="scope-point scope-point-top"></span>
+        <span class="scope-point scope-point-left"></span>
+        <span class="scope-point scope-point-bottom"></span>
+      </div>
+    </section>
+
+    <div class="workspace-grid">
+      <section class="panel intake-panel" aria-labelledby="intake-title">
+        <h2 id="intake-title">Hiring request</h2>
+        <p class="panel-description" id="intake-description">Set the scope for your investigation.</p>
+        <form id="intake-form" method="post" aria-describedby="intake-description">
+          <div class="field">
+            <label for="role">Job title</label>
+            <input id="role" name="role" placeholder="Software Engineer" required maxlength="120" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="location">Location</label>
+            <input id="location" name="location" placeholder="San Francisco" required maxlength="120" autocomplete="off">
+          </div>
+          <fieldset class="optional-fields">
+            <legend>Optional details</legend>
+            <div class="field">
+              <label for="seniority">Seniority</label>
+              <input id="seniority" name="seniority" placeholder="Mid-level" maxlength="60" autocomplete="off">
+            </div>
+            <div class="paired-fields">
+              <div class="field">
+                <label for="work-mode">Work mode</label>
+                <select name="work_mode" id="work-mode">
+                  <option value="">Any</option>
+                  <option value="remote">Remote</option>
+                  <option value="hybrid">Hybrid</option>
+                  <option value="onsite">On-site</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="currency">Currency</label>
+                <input id="currency" name="currency" placeholder="USD" maxlength="3" minlength="3"
+                  pattern="[A-Za-z]{3}" title="Enter a three-letter currency code such as USD." autocomplete="off" autocapitalize="characters">
+              </div>
+            </div>
+          </fieldset>
+          <p class="error" id="intake-error" role="alert" tabindex="-1" hidden></p>
+          <button type="submit" class="button primary-button" id="start-run">
+            <span>Start investigation</span><span class="arrow-icon" aria-hidden="true"></span>
+          </button>
+        </form>
+        <div id="request-summary" hidden></div>
+        <noscript><p class="error">Enable JavaScript to start or resume an investigation.</p></noscript>
+      </section>
+
+      <section class="panel investigation-panel" aria-labelledby="investigation-title">
+        <div class="investigation-header">
+          <h2 id="investigation-title">Investigation</h2>
+          <span class="status" id="status" data-state="ready" role="status">Ready</span>
+        </div>
+        <ol class="progress" aria-label="Investigation steps">
+          <li data-step="scope" aria-current="step"><span class="step-number" aria-hidden="true">1</span>Scope</li>
+          <li data-step="evidence"><span class="step-number" aria-hidden="true">2</span>Investigate</li>
+          <li data-step="brief"><span class="step-number" aria-hidden="true">3</span>Brief</li>
+        </ol>
+
+        <section class="empty-state" id="empty-state" aria-labelledby="empty-title">
+          <div class="brief-mark" aria-hidden="true"><span></span><span></span><span></span></div>
+          <h3 id="empty-title">Your brief will appear here</h3>
+          <p>Enter a job title and location to begin. If the scope is unclear, you can answer questions here before the search.</p>
+        </section>
+
+        <section class="message-state" id="loading-state" aria-labelledby="loading-title" hidden>
+          <h3 id="loading-title">Investigating the market</h3>
+          <p id="loading-description">The agent is checking the scope and looking for relevant postings.</p>
+        </section>
+
+        <section class="message-state clarification" id="clarification" aria-labelledby="clarification-title" hidden>
+          <h3 id="clarification-title" tabindex="-1">Clarify the request</h3>
+          <p>Answer these questions to continue the same investigation.</p>
+          <form id="clarification-form" method="post">
+            <div id="questions"></div>
+            <p class="error" id="clarification-error" role="alert" tabindex="-1" hidden></p>
+            <button type="submit" class="button primary-button" id="resume-run">
+              <span>Continue investigation</span><span class="arrow-icon" aria-hidden="true"></span>
+            </button>
+          </form>
+        </section>
+
+        <section class="message-state" id="failure-state" aria-labelledby="failure-title" hidden>
+          <h3 id="failure-title" tabindex="-1">Investigation unavailable</h3>
+          <p id="failure-detail"></p>
+          <button type="button" class="button secondary-button" id="reload-run">Reload investigation</button>
+        </section>
+
+        <article id="brief" aria-labelledby="brief-title" hidden>
+          <header class="brief-header">
+            <div>
+              <h3 id="brief-title" tabindex="-1"></h3>
+              <p id="brief-location"></p>
+            </div>
+            <div class="downloads" aria-label="Download brief">
+              <a class="button secondary-button" id="download-json" download>JSON<span class="sr-only"> brief</span><span class="download-icon" aria-hidden="true"></span></a>
+              <a class="button secondary-button" id="download-markdown" download>Markdown<span class="sr-only"> brief</span><span class="download-icon" aria-hidden="true"></span></a>
+            </div>
+          </header>
+          <p class="brief-summary" id="brief-summary"></p>
+          <section class="outlook" aria-labelledby="outlook-title">
+            <div><h4 id="outlook-title">Hiring outlook</h4><p class="outlook-grade" id="outlook-grade"></p></div>
+            <p id="outlook-reason"></p>
+          </section>
+          <section class="brief-section" aria-labelledby="findings-title">
+            <h4 id="findings-title">Market findings</h4>
+            <div id="findings"></div>
+            <div id="market-metrics"></div>
+          </section>
+          <section class="brief-section" aria-labelledby="recommendations-title">
+            <h4 id="recommendations-title">Recommendations</h4>
+            <dl class="recommendations" id="recommendations"></dl>
+          </section>
+          <section class="brief-section" aria-labelledby="notes-title">
+            <h4 id="notes-title">Run notes</h4>
+            <div id="notes"></div>
+          </section>
+          <section class="brief-section" id="evidence-section" aria-labelledby="evidence-title" hidden>
+            <h4 id="evidence-title" tabindex="-1">Source postings</h4>
+            <button class="button secondary-button" type="button" id="all-sources" hidden>Show all postings</button>
+            <details id="evidence-details">
+              <summary class="sources-toggle" id="source-count"></summary>
+              <ol class="source-list" id="source-postings"></ol>
+            </details>
+          </section>
+        </article>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

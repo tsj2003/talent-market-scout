@@ -1,0 +1,19 @@
+.agents/
+.env
+.env.*
+!.env.example
+.venv/
+__pycache__/
+*.py[cod]
+*.sqlite*
+data/
+dist/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+test-results/
+.DS_Store
+# Local workspace policy refers to sibling-project files.
+AGENTS.md
+# Keep the supplied assessment private.
+*.pdf

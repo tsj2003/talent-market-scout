@@ -37,7 +37,7 @@ body {
 h1, h2, h3, h4, h5, p, ol, ul, dl, dd, fieldset { margin: 0; }
 h1, h2, h3, h4, h5 { line-height: 1.2; overflow-wrap: anywhere; }
 a { color: var(--accent); text-underline-offset: .2em; }
-button, input, select { font: inherit; }
+button, input, select, textarea { font: inherit; }
 button, select { cursor: pointer; }
 button:disabled { cursor: wait; }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
@@ -261,7 +261,7 @@ main { padding-block: 36px 56px; }
 .panel-description, .message-state > p { margin-top: 7px; color: var(--muted); }
 .panel-description { font-size: .94rem; }
 
-#intake-form, #clarification-form {
+#intake-form, #clarification-form, #plan-form {
   display: grid;
   gap: 16px;
   margin-top: 21px;
@@ -269,7 +269,7 @@ main { padding-block: 36px 56px; }
 
 .field { display: grid; min-width: 0; gap: 5px; }
 .field label { font-size: .88rem; font-weight: 630; }
-.field input, .field select {
+.field input, .field select, .field textarea {
   width: 100%;
   min-width: 0;
   min-height: 46px;
@@ -281,8 +281,10 @@ main { padding-block: 36px 56px; }
 }
 
 .field input::placeholder { color: #647087; opacity: 1; }
-.field input:hover, .field select:hover { border-color: var(--accent); }
-.field input:user-invalid { border-color: var(--error); }
+.field :is(input, select, textarea):hover { border-color: var(--accent); }
+.field :is(input, textarea):user-invalid { border-color: var(--error); }
+.field textarea { resize: vertical; }
+.field-help { font-size: .84rem; color: var(--muted); }
 #currency { text-transform: uppercase; }
 
 .optional-fields {
@@ -416,8 +418,10 @@ main { padding-block: 36px 56px; }
 
 .message-state { padding: clamp(16px, 2.3vw, 26px); background: #f7f9fd; border: 1px solid var(--line); }
 .message-state > .button { margin-top: 14px; }
-.clarification { border-color: #d4b67d; background: #fffcf6; }
-.clarification form { max-width: 35rem; justify-items: start; }
+.human-review { border-color: #d4b67d; background: #fffcf6; }
+.human-review form { max-width: 35rem; }
+.human-review .button { justify-self: start; }
+.plan-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 12px; }
 #questions { display: grid; width: 100%; gap: 14px; }
 
 #brief { margin-top: 25px; }
@@ -507,7 +511,7 @@ main { padding-block: 36px 56px; }
   .progress li { gap: 5px; }
   .progress li::after { display: none; }
   .outlook { flex-direction: column; align-items: flex-start; gap: 8px; }
-  .recommendations, .rankings { grid-template-columns: 1fr; }
+  .recommendations, .rankings, .plan-fields { grid-template-columns: 1fr; }
 }
 
 @media (prefers-reduced-motion: reduce) {

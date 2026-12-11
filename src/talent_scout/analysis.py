@@ -18,6 +18,7 @@ from .schemas import (
     Outlook,
     PayBand,
     Period,
+    PlanApproval,
     Posting,
     Recommendations,
     RunNotes,
@@ -208,6 +209,7 @@ def create_brief(
     clarifications: list[Clarification],
     observations: list[SkillObservation],
     assumptions: list[str],
+    approval: PlanApproval | None = None,
 ) -> MarketBrief:
     as_of = attempts[0].query.as_of if attempts else datetime.now(UTC).date()
     count = len(postings)
@@ -328,6 +330,7 @@ def create_brief(
         ],
         run_notes=RunNotes(
             clarifications=clarifications,
+            approval=approval,
             postings_analyzed=count,
             assumptions=list(dict.fromkeys(notes)),
             attempts=attempts,

@@ -99,15 +99,59 @@
         <section class="empty-state" id="empty-state" aria-labelledby="empty-title">
           <div class="brief-mark" aria-hidden="true"><span></span><span></span><span></span></div>
           <h3 id="empty-title">Your brief will appear here</h3>
-          <p>Enter a job title and location to begin. If the scope is unclear, you can answer questions here before the search.</p>
+          <p>Enter a job title and location to begin. You’ll review the search plan before the agent fetches postings.</p>
         </section>
 
         <section class="message-state" id="loading-state" aria-labelledby="loading-title" hidden>
-          <h3 id="loading-title">Investigating the market</h3>
-          <p id="loading-description">The agent is checking the scope and looking for relevant postings.</p>
+          <h3 id="loading-title">Investigation in progress</h3>
+          <p id="loading-description">This page updates as the investigation progresses.</p>
         </section>
 
-        <section class="message-state clarification" id="clarification" aria-labelledby="clarification-title" hidden>
+        <section class="message-state human-review" id="plan-review" aria-labelledby="plan-title" hidden>
+          <h3 id="plan-title" tabindex="-1">Review the search plan</h3>
+          <p>Edit the search or approve it as shown. Fetching starts after approval.</p>
+          <form id="plan-form" method="post">
+            <div class="field">
+              <label for="plan-titles">Job titles to search</label>
+              <textarea id="plan-titles" name="titles" rows="3" required aria-describedby="titles-help"></textarea>
+              <p class="field-help" id="titles-help">One title per line, up to eight titles.</p>
+            </div>
+            <div class="field">
+              <label for="plan-location">Search location</label>
+              <input id="plan-location" name="location" required maxlength="120" autocomplete="off">
+            </div>
+            <div class="plan-fields">
+              <div class="field">
+                <label for="plan-seniority">Seniority</label>
+                <input id="plan-seniority" name="seniority" maxlength="60" autocomplete="off">
+              </div>
+              <div class="field">
+                <label for="plan-work-mode">Work mode</label>
+                <select id="plan-work-mode" name="work_mode">
+                  <option value="any">Any</option>
+                  <option value="remote">Remote</option>
+                  <option value="hybrid">Hybrid</option>
+                  <option value="onsite">On-site</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="plan-days">Initial lookback (days)</label>
+                <input type="number" id="plan-days" name="days" required min="1" max="180" step="1">
+              </div>
+              <div class="field">
+                <label for="plan-target">Posting target</label>
+                <input type="number" id="plan-target" name="target" required min="1" max="500" step="1">
+              </div>
+            </div>
+            <p class="field-help">Search reference date <time id="plan-date"></time>. If results fall short, the agent can try twice more, up to 60 days beyond the initial lookback and 180 days total.</p>
+            <p class="error" id="plan-error" role="alert" tabindex="-1" hidden></p>
+            <button type="submit" class="button primary-button" id="approve-run">
+              <span>Approve and search</span><span class="arrow-icon" aria-hidden="true"></span>
+            </button>
+          </form>
+        </section>
+
+        <section class="message-state human-review" id="clarification" aria-labelledby="clarification-title" hidden>
           <h3 id="clarification-title" tabindex="-1">Clarify the request</h3>
           <p>Answer these questions to continue the same investigation.</p>
           <form id="clarification-form" method="post">

@@ -16,6 +16,7 @@ class Settings(Contract):
     model: str = "qwen3:4b"
     target: int = Field(default=30, ge=1, le=500)
     port: int = Field(default=8765, ge=1024, le=65535)
+    public_origin: str | None = None
     model_timeout: float = Field(default=75, gt=0, le=180)
     boards: str = ""
 

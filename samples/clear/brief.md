@@ -64,6 +64,9 @@ Middle 50% of posting midpoints · USD 316,250–385,875 / year
 
 - Date · 2026-12-12
 - Postings analyzed · 12
+- Search plan decision · approve
+  - Proposed · Software Engineer, software developer, software development engineer · San Francisco · any · seniority any · up to 30 days initially · target 12 · as of 2026-12-12
+  - Approved · Software Engineer, software developer, software development engineer · San Francisco · any · seniority any · up to 30 days initially · target 12 · as of 2026-12-12
 - Attempt 1 · 21 days · ashby-live · model choice · 18 matched · 12 added
   - Titles · Software Engineer
   - Boards · openai, ramp, notion, perplexity, ashby, cohere, replit, posthog

@@ -160,9 +160,14 @@ def capture(app_url: str, output: Path) -> None:
         cue(page, started, 4)
         enter(page, "Job title", "Software Engineer")
         enter(page, "Location", "San Francisco")
-        cue(page, started, 14)
+        cue(page, started, 11)
         page.get_by_role("button", name="Start investigation").click()
-        page.wait_for_url("**/?run=*")
+        review = page.get_by_role("heading", name="Review the search plan")
+        expect(review).to_be_visible(timeout=15_000)
+        review.evaluate("heading => heading.scrollIntoView({block: 'start'})")
+        cue(page, started, 19)
+        page.get_by_role("button", name="Approve and search").click()
+        expect(page.locator("#plan-review")).to_be_hidden()
         return page.url
 
     def pause_and_resume(page: Page, started: float) -> str:
@@ -177,11 +182,15 @@ def capture(app_url: str, output: Path) -> None:
         page.reload()
         expect(page.get_by_role("status")).to_have_text("Needs input")
         page.get_by_role("heading", name="Clarify the request").scroll_into_view_if_needed()
-        cue(page, started, 21)
+        cue(page, started, 18)
         page.locator('#questions input[name="role"]').press_sequentially("Software Engineer", delay=45)
         page.locator('#questions input[name="location"]').press_sequentially("New York City", delay=45)
         page.get_by_role("button", name="Continue investigation").click()
-        expect(page.get_by_role("status")).to_have_text("In progress")
+        expect(page.get_by_role("status")).to_have_text("Needs approval", timeout=15_000)
+        page.get_by_label("Initial lookback (days)").fill("21")
+        cue(page, started, 29)
+        page.get_by_role("button", name="Approve and search").click()
+        expect(page.locator("#plan-review")).to_be_hidden()
         if run_id(page.url) != identifier:
             raise RuntimeError("The clarified request moved to a different run.")
         return page.url
@@ -208,7 +217,9 @@ def capture(app_url: str, output: Path) -> None:
         cue(page, started, 5)
         notes = page.get_by_role("heading", name="Run notes")
         notes.evaluate("heading => heading.scrollIntoView({block: 'start'})")
-        cue(page, started, 11)
+        cue(page, started, 8)
+        page.get_by_text("Edited and approved search plan", exact=True).click()
+        cue(page, started, 12)
         page.get_by_text("Search attempts", exact=False).click()
         cue(page, started, 17)
         page.locator(".downloads").scroll_into_view_if_needed()
@@ -224,16 +235,16 @@ def capture(app_url: str, output: Path) -> None:
             page,
             "Conditional graph edges",
             "src/talent_scout/graph.py",
-            "graph: StateGraph",
-            "return graph.compile",
+            "graph.add_edge(START",
+            'graph.add_edge("brief", END)',
         )
         cue(page, started, 14)
         show_code(
             page,
-            "Bounded search expansion",
+            "Parallel analysis of posting batches",
             "src/talent_scout/graph.py",
-            "def enough_postings",
-            'return "analyse"',
+            "def analyse(state:",
+            "]",
         )
         cue(page, started, 22)
         show_code(
@@ -241,7 +252,7 @@ def capture(app_url: str, output: Path) -> None:
             "Resume on the same thread",
             "src/talent_scout/service.py",
             "config: RunnableConfig = {",
-            "state = graph.get_state(config)",
+            "graph.invoke(Command(resume=",
         )
 
     with TemporaryDirectory(prefix="talent-scout-demo-") as temporary, sync_playwright() as playwright:
@@ -251,10 +262,10 @@ def capture(app_url: str, output: Path) -> None:
                 browser,
                 directory,
                 1,
-                "Talent Scout is a local hiring-market investigator. I'll start with a clear request: "
-                "software engineer in San Francisco. Role and location are required here. Seniority, "
-                "work mode and currency can narrow the scope. I'll keep the defaults and start the "
-                "investigation. This request is specific enough to go straight to evidence collection.",
+                "Talent Scout investigates hiring markets. I'll start with software engineer in San Francisco. "
+                "The request is specific enough to skip clarification. Here are the proposed titles, geography, "
+                "lookback and posting target. I can change any of these before the agent fetches jobs. "
+                "I'll approve this plan as proposed.",
                 23,
                 clear,
             )
@@ -279,8 +290,9 @@ def capture(app_url: str, output: Path) -> None:
                 "An ambiguous request takes a different route. Engineer and New York leave the discipline "
                 "and the market unspecified, so the graph interrupts with two questions. "
                 "I'll reload while paused. The questions stay because SQLite holds the checkpoint. "
-                "I'll continue as a software engineer in New York City.",
-                29,
+                "I'll continue as a software engineer in New York City. The agent now pauses for plan approval "
+                "on the same thread. I'll shorten the initial lookback to twenty-one days and start the search.",
+                33,
                 pause_and_resume,
             )
             print(f"Waiting off camera for clarified run {run_id(ambiguity_url)}", flush=True)
@@ -290,7 +302,8 @@ def capture(app_url: str, output: Path) -> None:
                 directory,
                 4,
                 "Here is the completed brief for New York City. Run notes preserve which questions the "
-                "agent asked and how I answered. Search attempts show what the tool queried and whether "
+                "agent asked and how I answered, along with the search plan I approved. "
+                "Search attempts show what the tool queried and whether "
                 "the search broadened. The validated JSON and Markdown downloads come from this same run.",
                 22,
                 show_notes,
@@ -301,8 +314,8 @@ def capture(app_url: str, output: Path) -> None:
                 5,
                 "This is an explicit, typed LangGraph state graph. Intake routes to the clarification node "
                 "or the search plan. A LangChain tool exposes bounded search options to the local model. "
-                "A second routing decision widens sparse searches at most twice. The analysis batches "
-                "posting text, checks skill quotes, and merges the counts. The web API resumes with "
+                "A second routing decision widens sparse searches at most twice. LangGraph Send distributes "
+                "posting batches for parallel analysis, then merges grounded skill observations. The web API resumes with "
                 "Command on the same checkpoint thread. The brief describes the postings found in "
                 "this source sample. It does not measure candidate supply or predict time to hire.",
                 36,

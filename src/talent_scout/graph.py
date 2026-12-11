@@ -1,16 +1,17 @@
 """The explicit, checkpointed Talent Market Scout workflow."""
 
+import operator
 import re
 from collections.abc import Callable
 from datetime import UTC, date, datetime
-from typing import Literal, TypedDict
+from typing import Annotated, Literal, TypedDict
 
 from langchain_core.tools import BaseTool, tool
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
-from langgraph.types import interrupt
-from pydantic import BaseModel, ConfigDict, Field
+from langgraph.types import Command, Overwrite, Send, interrupt
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from .analysis import create_brief
 from .jobs import JobSource
@@ -19,6 +20,8 @@ from .privacy import mask_text
 from .schemas import (
     Clarification,
     HiringRequest,
+    PlanApproval,
+    PlanDecision,
     Posting,
     Question,
     SearchAttempt,
@@ -82,7 +85,8 @@ _TITLE_VARIANTS = {
     "product manager": ("product management specialist",),
     "software engineer": ("software developer", "software development engineer"),
 }
-_WINDOWS = ((21, 30), (45, 60), (75, 90))
+_INITIAL_DAYS = 30
+_WINDOW_OFFSETS = ((-9, 0), (15, 30), (45, 60))
 _BATCH_SIZE = 6
 _MODEL_UNAVAILABLE = "The local model was unavailable for some steps. Search or skill extraction used deterministic rules where applicable."
 _TOOL_FALLBACK = "The model did not return a valid search tool call. A validated coverage option was used."
@@ -104,6 +108,16 @@ JSONRecord = dict[str, object]
 Option = Literal["recent", "coverage"]
 
 
+class _AnalysisBatch(TypedDict):
+    offset: int
+    batch: list[JSONRecord]
+
+
+class _BatchResult(TypedDict):
+    observations: list[JSONRecord]
+    caveat: str | None
+
+
 class ScoutState(TypedDict, total=False):
     """Checkpoint values use JSON records validated by the boundary schemas."""
 
@@ -111,8 +125,10 @@ class ScoutState(TypedDict, total=False):
     questions: list[JSONRecord]
     clarifications: list[JSONRecord]
     plan: JSONRecord
+    approval: JSONRecord
     attempts: list[JSONRecord]
     postings: list[JSONRecord]
+    batch_results: Annotated[dict[str, _BatchResult], operator.or_]
     observations: list[JSONRecord]
     assumptions: list[str]
     brief: JSONRecord
@@ -183,13 +199,14 @@ def _masked_request(request: HiringRequest) -> HiringRequest:
     )
 
 
-def _intake(state: ScoutState) -> ScoutState:
+def _intake(state: ScoutState) -> JSONRecord:
     request = _masked_request(HiringRequest.model_validate(state["request"]))
     return {
         "request": request.model_dump(mode="json"),
         "questions": [question.model_dump(mode="json") for question in _questions(request)],
         "clarifications": [],
         "assumptions": [],
+        "batch_results": Overwrite(value={}),
     }
 
 
@@ -227,11 +244,44 @@ def _intake_route(state: ScoutState) -> Literal["clarify", "plan"]:
 
 
 def _search_options(plan: SearchQuery, attempts: list[SearchAttempt]) -> dict[Option, SearchQuery]:
-    recent, coverage = _WINDOWS[len(attempts)]
+    recent_offset, coverage_offset = _WINDOW_OFFSETS[len(attempts)]
     primary_titles = attempts[-1].query.titles if attempts else plan.titles[:1]
+    recent = plan.model_copy(
+        update={"titles": primary_titles, "days": max(1, min(180, plan.days + recent_offset))}
+    )
+    coverage = plan.model_copy(update={"days": min(180, plan.days + coverage_offset)})
     return {
-        "recent": plan.model_copy(update={"titles": primary_titles, "days": recent}),
-        "coverage": plan.model_copy(update={"days": coverage}),
+        "recent": coverage if any(attempt.query == recent for attempt in attempts) else recent,
+        "coverage": coverage,
+    }
+
+
+def _review_plan(state: ScoutState) -> ScoutState:
+    proposed = SearchQuery.model_validate(state["plan"])
+    prompt: JSONRecord = {"kind": "plan_approval", "plan": proposed.model_dump(mode="json")}
+    while True:
+        supplied = interrupt(prompt)
+        try:
+            decision = PlanDecision.model_validate(supplied)
+        except ValidationError:
+            prompt = {**prompt, "error": "Approve this plan or supply valid search edits."}
+        else:
+            break
+    changes = decision.edits.model_dump(exclude_none=True) if decision.edits else {}
+    approved = SearchQuery.model_validate({**proposed.model_dump(), **changes})
+    approval = PlanApproval(action=decision.action, proposed=proposed, approved=approved)
+    request = HiringRequest.model_validate(state["request"])
+    request_edits: JSONRecord = {
+        key: changes[key] for key in ("location", "seniority", "work_mode") if key in changes
+    }
+    if "titles" in changes:
+        request_edits["role"] = approved.titles[0]
+    return {
+        "plan": approved.model_dump(mode="json"),
+        "approval": approval.model_dump(mode="json"),
+        "request": HiringRequest.model_validate({**request.model_dump(), **request_edits}).model_dump(
+            mode="json"
+        ),
     }
 
 
@@ -315,14 +365,25 @@ def build_graph[Version: (int, float, str)](
             location=_geography(request.location),
             work_mode=request.work_mode,
             seniority=request.seniority,
-            days=_WINDOWS[0][1],
+            days=_INITIAL_DAYS,
             target=target,
             as_of=today(),
         )
         return {"plan": query.model_dump(mode="json"), "attempts": [], "postings": []}
 
     def fetch(state: ScoutState) -> ScoutState:
-        plan = SearchQuery.model_validate(state["plan"])
+        review: ScoutState = {}
+        if "approval" not in state:
+            # A checkpoint from the previous graph can schedule fetch directly after plan.
+            if state["attempts"]:
+                return {
+                    "assumptions": [
+                        *state["assumptions"],
+                        "This run began before plan review was introduced. Analysis used the postings already gathered.",
+                    ]
+                }
+            review = _review_plan(state)
+        plan = SearchQuery.model_validate(review.get("plan", state["plan"]))
         attempts = [SearchAttempt.model_validate(attempt) for attempt in state["attempts"]]
         options = _search_options(plan, attempts)
 
@@ -353,6 +414,7 @@ def build_graph[Version: (int, float, str)](
         if caveat and caveat not in assumptions:
             assumptions.append(caveat)
         return {
+            **review,
             "attempts": [*state["attempts"], attempt.model_dump(mode="json")],
             "postings": [posting.model_dump(mode="json") for posting in collected.values()],
             "assumptions": assumptions,
@@ -360,33 +422,62 @@ def build_graph[Version: (int, float, str)](
 
     def enough_postings(state: ScoutState) -> Literal["fetch", "analyse"]:
         plan = SearchQuery.model_validate(state["plan"])
-        if len(state["postings"]) < plan.target and len(state["attempts"]) < len(_WINDOWS):
-            return "fetch"
+        if (
+            "approval" in state
+            and len(state["postings"]) < plan.target
+            and len(state["attempts"]) < len(_WINDOW_OFFSETS)
+        ):
+            attempts = [SearchAttempt.model_validate(item) for item in state["attempts"]]
+            attempted = [item.query for item in attempts]
+            if any(query not in attempted for query in _search_options(plan, attempts).values()):
+                return "fetch"
         return "analyse"
 
-    def analyse(state: ScoutState) -> ScoutState:
-        postings = [Posting.model_validate(posting) for posting in state["postings"]]
-        observations: list[SkillObservation] = []
-        assumptions = list(state["assumptions"])
-        for offset in range(0, len(postings), _BATCH_SIZE):
-            batch = postings[offset : offset + _BATCH_SIZE]
-            try:
-                result = model.structured(_BatchOutput, system=_ANALYSIS_PROMPT, data=_batch_data(batch))
-            except ModelError as error:
-                if error.code == "model_unavailable":
-                    assumptions.append(_MODEL_UNAVAILABLE)
-                    break
-                assumptions.append(_ANALYSIS_FALLBACK)
-            else:
-                observations.extend(
-                    _ground_skills(
-                        result.observations,
-                        {posting.id: _normalized_text(posting.description) for posting in batch},
-                    )
+    def analyse(state: ScoutState) -> Command[Literal["analyse_batch", "merge_analysis"]]:
+        postings = state["postings"]
+        if not postings:
+            return Command(goto="merge_analysis")
+        return Command(
+            goto=[
+                Send(
+                    "analyse_batch",
+                    _AnalysisBatch(offset=offset, batch=postings[offset : offset + _BATCH_SIZE]),
                 )
-        return {
+                for offset in range(0, len(postings), _BATCH_SIZE)
+            ]
+        )
+
+    def analyse_batch(state: _AnalysisBatch) -> ScoutState:
+        batch = [Posting.model_validate(post) for post in state["batch"]]
+        observations: list[SkillObservation] = []
+        caveat: str | None = None
+        try:
+            result = model.structured(_BatchOutput, system=_ANALYSIS_PROMPT, data=_batch_data(batch))
+        except ModelError as error:
+            caveat = _MODEL_UNAVAILABLE if error.code == "model_unavailable" else _ANALYSIS_FALLBACK
+        else:
+            observations = _ground_skills(
+                result.observations,
+                {posting.id: _normalized_text(posting.description) for posting in batch},
+            )
+        outcome: _BatchResult = {
             "observations": [observation.model_dump(mode="json") for observation in observations],
-            "assumptions": list(dict.fromkeys(assumptions)),
+            "caveat": caveat,
+        }
+        return {"batch_results": {str(state["offset"]): outcome}}
+
+    def merge_analysis(state: ScoutState) -> ScoutState:
+        observations: list[JSONRecord] = []
+        assumptions = list(state["assumptions"])
+        results = state.get("batch_results", {})
+        for offset in sorted(results, key=int):
+            outcome = results[offset]
+            observations.extend(outcome["observations"])
+            if (caveat := outcome["caveat"]) and caveat not in assumptions:
+                assumptions.append(caveat)
+        return {
+            "observations": observations,
+            "assumptions": assumptions,
         }
 
     def write_brief(state: ScoutState) -> ScoutState:
@@ -397,6 +488,7 @@ def build_graph[Version: (int, float, str)](
             [Clarification.model_validate(clarification) for clarification in state["clarifications"]],
             [SkillObservation.model_validate(observation) for observation in state["observations"]],
             state["assumptions"],
+            PlanApproval.model_validate(state["approval"]) if "approval" in state else None,
         )
         return {"brief": brief.model_dump(mode="json")}
 
@@ -404,14 +496,19 @@ def build_graph[Version: (int, float, str)](
     graph.add_node("intake", _intake)
     graph.add_node("clarify", _clarify)
     graph.add_node("plan", plan_search)
+    graph.add_node("review_plan", _review_plan)
     graph.add_node("fetch", fetch)
+    graph.add_node("analyse_batch", analyse_batch, input_schema=_AnalysisBatch)
     graph.add_node("analyse", analyse)
+    graph.add_node("merge_analysis", merge_analysis)
     graph.add_node("brief", write_brief)
     graph.add_edge(START, "intake")
     graph.add_conditional_edges("intake", _intake_route)
     graph.add_conditional_edges("clarify", _intake_route)
-    graph.add_edge("plan", "fetch")
+    graph.add_edge("plan", "review_plan")
+    graph.add_edge("review_plan", "fetch")
     graph.add_conditional_edges("fetch", enough_postings)
-    graph.add_edge("analyse", "brief")
+    graph.add_edge("analyse_batch", "merge_analysis")
+    graph.add_edge("merge_analysis", "brief")
     graph.add_edge("brief", END)
-    return graph.compile(checkpointer=checkpointer)
+    return graph.compile(checkpointer=checkpointer).with_config({"max_concurrency": 3})

@@ -263,6 +263,35 @@
   ],
   "run_notes": {
     "clarifications": [],
+    "approval": {
+      "action": "approve",
+      "proposed": {
+        "titles": [
+          "Software Engineer",
+          "software developer",
+          "software development engineer"
+        ],
+        "location": "San Francisco",
+        "work_mode": "any",
+        "seniority": "",
+        "days": 30,
+        "target": 12,
+        "as_of": "2026-12-12"
+      },
+      "approved": {
+        "titles": [
+          "Software Engineer",
+          "software developer",
+          "software development engineer"
+        ],
+        "location": "San Francisco",
+        "work_mode": "any",
+        "seniority": "",
+        "days": 30,
+        "target": 12,
+        "as_of": "2026-12-12"
+      }
+    },
     "postings_analyzed": 12,
     "assumptions": [
       "Volume covers the configured public job boards and search window.",

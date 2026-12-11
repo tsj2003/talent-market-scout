@@ -3,6 +3,8 @@
 /**
  * @typedef {{role: string, location: string, seniority?: string | null,
  *   work_mode?: string | null, currency?: string | null}} HiringRequest
+ * @typedef {{titles: string[], location: string, seniority: string, work_mode: string,
+ *   days: number, target: number, as_of: string}} SearchPlan
  * @typedef {{key: string, prompt: string}} Question
  * @typedef {{code: string, message: string}} RunError
  * @typedef {{currency: string, period: string, min: number, max: number, p25: number,
@@ -21,9 +23,10 @@
  *   metrics: {postings: number, matching_postings?: number, posted_last_30: number, pay_disclosed: number,
  *     usable_pay: number, pay: PayBand | null, employers: Ranking[], skills: Ranking[]},
  *   run_notes: {clarifications: {question: Question, answer: string}[],
+ *     approval?: {action: 'approve'|'edit', approved: SearchPlan, proposed: SearchPlan} | null,
  *     postings_analyzed: number, assumptions: string[], attempts: Attempt[], as_of: string}}} Brief
- * @typedef {{id: string, version: number, status: 'running'|'awaiting_input'|'completed'|'failed',
- *   request: HiringRequest, questions: Question[], brief: Brief | null, error: RunError | null}} Run
+ * @typedef {{id: string, version: number, status: 'running'|'awaiting_input'|'awaiting_plan'|'completed'|'failed',
+ *   request: HiringRequest, questions: Question[], plan: SearchPlan | null, brief: Brief | null, error: RunError | null}} Run
  */
 
 /** @param {string} id */
@@ -46,11 +49,14 @@ function make(tag, text, className) {
 
 const intakeForm = /** @type {HTMLFormElement} */ (byId("intake-form"));
 const clarificationForm = /** @type {HTMLFormElement} */ (byId("clarification-form"));
+const planForm = /** @type {HTMLFormElement} */ (byId("plan-form"));
+const planTitles = /** @type {HTMLTextAreaElement} */ (byId("plan-titles"));
 const startButton = /** @type {HTMLButtonElement} */ (byId("start-run"));
 const resumeButton = /** @type {HTMLButtonElement} */ (byId("resume-run"));
+const approveButton = /** @type {HTMLButtonElement} */ (byId("approve-run"));
 const countFormat = new Intl.NumberFormat("en-US");
 const percentFormat = new Intl.NumberFormat("en-US", { style: "percent" });
-const stateSections = ["empty-state", "loading-state", "clarification", "failure-state", "brief"];
+const stateSections = ["empty-state", "loading-state", "clarification", "plan-review", "failure-state", "brief"];
 /** @type {Run | null} */
 let currentRun = null;
 let currentId = new URL(location.href).searchParams.get("run");
@@ -180,6 +186,21 @@ function renderQuestions(questions) {
     return group;
   }));
   setError("clarification-error");
+}
+
+/** @param {SearchPlan} plan */
+function renderPlan(plan) {
+  planTitles.value = plan.titles.join("\n");
+  planTitles.setCustomValidity("");
+  for (const name of /** @type {const} */ (["location", "work_mode", "seniority", "days", "target"])) {
+    const field = planForm.elements.namedItem(name);
+    if (field instanceof HTMLInputElement || field instanceof HTMLSelectElement) {
+      field.value = String(plan[name]);
+    }
+  }
+  byId("plan-date").textContent = plan.as_of;
+  byId("plan-date").setAttribute("datetime", plan.as_of);
+  setError("plan-error");
 }
 
 /** @param {number} amount @param {string} currency */
@@ -321,6 +342,20 @@ function renderNotes(brief) {
     }
     sections.push(clarificationList);
   }
+  if (notes.approval) {
+    const plan = notes.approval.approved;
+    const review = make("details");
+    const summary = notes.approval.action === "edit" ? "Edited and approved search plan" : "Approved search plan";
+    const fields = make("dl", undefined, "request-list");
+    addDefinition(fields, "Job titles", plan.titles.join(" / "), "request-row");
+    addDefinition(fields, "Location", plan.location, "request-row");
+    addDefinition(fields, "Work mode", prettyWorkMode(plan.work_mode), "request-row");
+    if (plan.seniority) addDefinition(fields, "Seniority", plan.seniority, "request-row");
+    addDefinition(fields, "Initial lookback", `${plan.days} days ending ${plan.as_of}`, "request-row");
+    addDefinition(fields, "Posting target", countFormat.format(plan.target), "request-row");
+    review.append(make("summary", summary, "sources-toggle"), fields);
+    sections.push(review);
+  }
   if (notes.assumptions.length) {
     const assumptions = make("ul", undefined, "notes-list");
     assumptions.append(...notes.assumptions.map((assumption) => make("li", assumption)));
@@ -378,13 +413,17 @@ function renderRun(run, focus) {
   byId("new-investigation").hidden = false;
   renderRequest(run.brief?.request ?? run.request);
   if (run.status === "running") {
-    byId("loading-description").textContent = "The agent is checking the scope and looking for relevant postings.";
+    byId("loading-description").textContent = "This page updates as the investigation progresses.";
     showState("loading-state", "working", "In progress", 1);
     pollTimer = window.setTimeout(() => void loadRun(run.id, true), 1000);
   } else if (run.status === "awaiting_input") {
     renderQuestions(run.questions);
     showState("clarification", "paused", "Needs input", 0);
     if (focus) byId("clarification-title").focus();
+  } else if (run.status === "awaiting_plan" && run.plan) {
+    renderPlan(run.plan);
+    showState("plan-review", "paused", "Needs approval", 0);
+    if (focus) byId("plan-title").focus();
   } else if (run.status === "completed" && run.brief) {
     renderBrief(run.brief, run.id);
     showState("brief", "complete", "Complete", 2);
@@ -467,6 +506,50 @@ clarificationForm.addEventListener("submit", async (event) => {
     }
   } finally {
     setButtonPending(resumeButton, false, "Continue investigation");
+  }
+});
+
+planTitles.addEventListener("input", () => planTitles.setCustomValidity(""));
+planForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (approveButton.disabled || currentRun?.status !== "awaiting_plan" || !currentRun.plan) return;
+  const run = currentRun;
+  const proposal = currentRun.plan;
+  const data = new FormData(planForm);
+  if (!checkRequired(planForm, data, ["location"])) return;
+  const titles = planTitles.value.split("\n").map((title) => title.trim()).filter(Boolean);
+  if (!titles.length || titles.length > 8 || titles.some((title) => title.length > 120)) {
+    planTitles.setCustomValidity("Enter one to eight titles, with up to 120 characters per title.");
+    planTitles.reportValidity();
+    return;
+  }
+  const plan = {
+    ...proposal,
+    titles,
+    location: formValue(data, "location"),
+    work_mode: formValue(data, "work_mode"),
+    seniority: formValue(data, "seniority"),
+    days: Number(formValue(data, "days")),
+    target: Number(formValue(data, "target")),
+  };
+  const edited = JSON.stringify(plan) !== JSON.stringify(proposal);
+  setError("plan-error");
+  setButtonPending(approveButton, true, "Approving search");
+  try {
+    const next = await fetchRun(`${runPath(run.id)}/approve`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(edited ? { version: run.version, plan } : { version: run.version }),
+    });
+    renderRun(next, true);
+  } catch (error) {
+    if (error instanceof RequestError && error.status === 409) {
+      await loadRun(run.id, true);
+    } else {
+      setError("plan-error", error instanceof Error ? error.message : "Could not approve the search plan.");
+    }
+  } finally {
+    setButtonPending(approveButton, false, "Approve and search");
   }
 });
 

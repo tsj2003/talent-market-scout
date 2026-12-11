@@ -6,12 +6,12 @@
     "work_mode": "any",
     "currency": "USD"
   },
-  "summary": "The search found 21 matching openings for Software Engineer in New York City across the boards checked. Of 12 analyzed postings, 12 were published in the last 30 days.",
+  "summary": "The search found 20 matching openings for Software Engineer in New York City across the boards checked. Of 12 analyzed postings, 12 were published in the last 30 days.",
   "insights": [
     {
       "key": "demand",
       "title": "Demand and volume",
-      "finding": "The widest matching query returned 21 relevant postings. 12 analyzed postings across 5 employers include 12 published in the last 30 days. Notion leads this sample with 3.",
+      "finding": "The widest matching query returned 20 relevant postings. 12 analyzed postings across 5 employers include 12 published in the last 30 days. Notion leads this sample with 3.",
       "confidence": "Medium",
       "evidence_count": 12,
       "posting_ids": [
@@ -88,7 +88,7 @@
   },
   "metrics": {
     "postings": 12,
-    "matching_postings": 21,
+    "matching_postings": 20,
     "posted_last_30": 12,
     "pay_disclosed": 9,
     "usable_pay": 9,
@@ -282,6 +282,35 @@
         "answer": "New York City"
       }
     ],
+    "approval": {
+      "action": "edit",
+      "proposed": {
+        "titles": [
+          "Software Engineer",
+          "software developer",
+          "software development engineer"
+        ],
+        "location": "New York City",
+        "work_mode": "any",
+        "seniority": "",
+        "days": 30,
+        "target": 12,
+        "as_of": "2026-12-12"
+      },
+      "approved": {
+        "titles": [
+          "Software Engineer",
+          "software developer",
+          "software development engineer"
+        ],
+        "location": "New York City",
+        "work_mode": "any",
+        "seniority": "",
+        "days": 28,
+        "target": 12,
+        "as_of": "2026-12-12"
+      }
+    },
     "postings_analyzed": 12,
     "assumptions": [
       "Volume covers the configured public job boards and search window.",
@@ -290,7 +319,7 @@
       "Pay disclosure counts parseable structured base pay in any currency. Comparable figures use the requested currency. Currency conversion is excluded. Multiple bands in the same currency are combined across published tiers.",
       "Skill counts prefer source-grounded model extraction. Postings without usable model evidence use a limited dictionary of visible skill mentions.",
       "Hiring outlook uses observed job demand as a proxy. Candidate supply, applicants, and time-to-hire are unavailable.",
-      "The analysis cap retained 12 of up to 21 relevant postings returned by an individual query."
+      "The analysis cap retained 12 of up to 20 relevant postings returned by an individual query."
     ],
     "attempts": [
       {
@@ -302,7 +331,7 @@
           "location": "New York City",
           "work_mode": "any",
           "seniority": "",
-          "days": 21,
+          "days": 19,
           "target": 12,
           "as_of": "2026-12-12"
         },
@@ -317,8 +346,8 @@
           "replit",
           "posthog"
         ],
-        "matched": 8,
-        "added": 8,
+        "matched": 7,
+        "added": 7,
         "issues": [],
         "choice": "model"
       },
@@ -331,7 +360,7 @@
           "location": "New York City",
           "work_mode": "any",
           "seniority": "",
-          "days": 45,
+          "days": 43,
           "target": 12,
           "as_of": "2026-12-12"
         },
@@ -346,8 +375,8 @@
           "replit",
           "posthog"
         ],
-        "matched": 21,
-        "added": 4,
+        "matched": 20,
+        "added": 5,
         "issues": [],
         "choice": "model"
       }

@@ -1,21 +1,23 @@
 # Implementation plan
 
-Build a local, single-reviewer Talent Market Scout that gathers real public job postings, keeps the evidence behind its findings, and resumes a hiring request on its original thread.
+Build a hiring research workflow that can resume a reviewer’s decisions on the same thread and explain every published figure through retained job postings.
 
-1. Pin the Python graph and schema stack. Record wheel licenses and the local model's provenance. Limit public HTTP to the explicitly enabled jobs source.
-2. Define the request, posting, search trace, and brief schemas. Implement Ashby search, its normalized snapshot format, location and date filtering, and deduplication.
-3. Wire typed LangGraph nodes and SQLite checkpoints. Route vague requests to clarification, then allow at most two search expansions. Offer the local model a bounded set of tool arguments.
-4. Analyze postings in bounded batches. Validate quoted skill evidence and compute volume, recency, pay, and confidence in Python. Export the same brief as JSON and Markdown.
-5. Build the loopback web UI and API for starting, resuming, and inspecting a run.
-6. Run unit, integration, and Playwright tests, strict typing, lint, and packaging checks. Exercise both example routes using real postings and a local model.
-7. Deliver a reviewer write-up, a walkthrough, and sample briefs with their evidence and clarification history.
+1. Pin the Python graph, schema and checkpoint packages. Audit the locked artifacts and record model provenance before choosing a release target.
+2. Define the request, search, approval, posting and brief contracts. Implement the public Ashby adapter, source capture, location and date filtering, and deduplication.
+3. Route ambiguous requests to focused clarification. Freeze the search date and interrupt every new run for plan approval or edits. Save both versions before calling the bound jobs tool.
+4. Give the model bounded search options and widen the search up to twice when the target has not been reached. Record executed queries and incremental coverage.
+5. Dispatch six-posting analysis batches with LangGraph Send. Bound concurrency, validate quoted evidence, merge results in source order and retain successful batches on partial failure. Compute comparable pay, volume, confidence and evidence counts from source records.
+6. Expose intake, both pauses, polling, JSON and Markdown through the browser and HTTP API. Use revision checks, durable decisions and SQLite checkpoints for retries and restart recovery.
+7. Exercise both routes in Playwright. Verify concurrent fan-out, malformed replies, sparse and empty results, old checkpoints and more than 200 postings. Run the automated suite, type checks, lint and build before updating the traceability matrix.
+8. Deliver sample runs, a reviewer write-up, walkthrough and verification report. Verify any reviewer-facing deployment from its public origin.
 
 ## Dependency decisions
 
-Direct runtime choices are LangGraph, LangChain Core, the SQLite checkpointer, and Pydantic. Their project licenses are MIT. The required frameworks bring additional licenses, which are tracked at the exact locked versions. SQLite, HTTP and HTML parsing use Python's standard library. The UI uses browser APIs and local assets. A Qwen checkpoint runs through a separately provisioned local Ollama service. Its model rights and weights are tracked independently of Python dependencies.
+LangGraph, LangChain Core, the SQLite checkpointer and Pydantic are direct MIT dependencies. The locked transitive stack includes mandatory BSD, MPL and PSF grants and therefore conflicts with the parent workspace's production MIT/Apache-only rule. The inventory records these grants, bundled notices and model provenance. Python's standard library supplies HTTP serving, source parsing, SQLite access and logging. The browser uses local assets. Qwen3 runs in a separately provisioned Ollama process. [Dependency audit](DEPENDENCIES.md)
 
 ## Trade-offs
 
-- Public ATS boards supply inspectable evidence and require no API credentials. The count measures the configured sample of employers and discovery window.
-- Model calls help choose search breadth and extract skills. Calculating the figures in Python makes them reproducible from evidence IDs and avoids generated numbers.
-- Per-run checkpointing keeps the clarification route durable. The loopback service is designed for one operator.
+- A finite set of public employer boards offers inspectable evidence without API credentials. A full match count describes those boards, the approved scope and the selected time window.
+- Choosing bounded tool options limits which searches a model can request. Computing numerical metrics in Python makes them reproducible from normalized postings. Model extraction can still surface skills outside the fallback dictionary.
+- A second approval costs one interaction even on a precise request. It lets the reviewer correct geography, titles and scope before any jobs call. Persisting the decision separately ties it to the interrupt and allows retry after a process interruption.
+- Three parallel batch workers overlap independent calls and bound pressure on the local inference service. Actual throughput depends on available memory and the serving process's own concurrency. SQLite coordinates one graph worker per data directory.

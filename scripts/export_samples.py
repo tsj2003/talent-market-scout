@@ -30,6 +30,22 @@ def settle(api: str, run: dict[str, Any], timeout: float) -> dict[str, Any]:
     return run
 
 
+def review(api: str, run: dict[str, Any], timeout: float, *, edit: bool = False) -> dict[str, Any]:
+    run = settle(api, run, timeout)
+    if run["status"] != "awaiting_plan":
+        raise RuntimeError(f"Run {run['id']} did not reach plan review.")
+    payload: dict[str, object] = {"version": run["version"]}
+    if edit:
+        payload["plan"] = {**run["plan"], "days": 28}
+    approved = settle(api, get_json(f"{api}/{run['id']}/approve", payload), timeout)
+    if approved["id"] != run["id"] or approved["status"] != "completed":
+        raise RuntimeError("The approved plan did not finish on its original thread.")
+    decision = approved["brief"]["run_notes"]["approval"]
+    if not decision or decision["action"] != ("edit" if edit else "approve"):
+        raise RuntimeError("The completed brief is missing the review decision.")
+    return approved
+
+
 def export(api: str, run: dict[str, Any], destination: Path) -> None:
     if run["status"] != "completed" or not run["brief"]["evidence"]:
         raise RuntimeError(f"Run {run['id']} has no completed evidence brief")
@@ -74,9 +90,9 @@ def main() -> None:
             else get_json(api, {"role": "Software Engineer", "location": "San Francisco"})
         )
         print(f"Started clear run {run['id']}", flush=True)
-        clear = settle(api, run, args.timeout)
+        clear = settle(api, run, args.timeout) if args.clear_id else review(api, run, args.timeout)
         if clear["status"] != "completed" or clear["brief"]["run_notes"]["clarifications"]:
-            raise RuntimeError("The clear request should finish without a pause")
+            raise RuntimeError("The clear request should skip clarification")
         export(api, clear, args.output / "clear")
     if args.scenario in {"all", "clarified"} and args.clarified_id:
         clarified = settle(api, get_json(f"{api}/{args.clarified_id}"), args.timeout)
@@ -94,7 +110,7 @@ def main() -> None:
         resumed = get_json(
             f"{api}/{paused['id']}/resume", {"version": paused["version"], "answers": selected}
         )
-        clarified = settle(api, resumed, args.timeout)
+        clarified = review(api, resumed, args.timeout, edit=True)
         if clarified["id"] != paused["id"]:
             raise RuntimeError("The investigation resumed on the wrong thread")
         export(api, clarified, args.output / "clarified")

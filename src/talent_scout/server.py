@@ -13,14 +13,14 @@ from pydantic import ValidationError
 
 from .render import brief_markdown
 from .schemas import HiringRequest
-from .service import ApiFailure, Resume, Run, Service
+from .service import ApiFailure, Approval, Resume, Run, Service
 
 _ASSETS = {
     "/": ("index.html", "text/html; charset=utf-8"),
     "/assets/app.css": ("app.css", "text/css; charset=utf-8"),
     "/assets/app.js": ("app.js", "text/javascript; charset=utf-8"),
 }
-_RUN_ROUTE = re.compile(r"/api/runs/([a-f0-9]{32})(/resume|/brief\.json|/brief\.md)?")
+_RUN_ROUTE = re.compile(r"/api/runs/([a-f0-9]{32})(/resume|/approve|/brief\.json|/brief\.md)?")
 _POLICY = (
     "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
     "connect-src 'self'; base-uri 'none'; object-src 'none'; form-action 'self'; frame-ancestors 'none'"
@@ -31,7 +31,16 @@ _MAX_BODY = 8192
 class ScoutServer(ThreadingHTTPServer):
     daemon_threads = False
 
-    def __init__(self, service: Service, port: int) -> None:
+    def __init__(self, service: Service, port: int, *, public_origin: str | None = None) -> None:
+        if public_origin is not None:
+            parts = urlsplit(public_origin)
+            if (
+                not parts.hostname
+                or public_origin != f"https://{parts.hostname}"
+                or not re.fullmatch(r"[a-z0-9.-]+", parts.hostname)
+            ):
+                raise ValueError("The public origin must be an exact HTTPS hostname.")
+        self.public_origin = public_origin
         self.service = service
         super().__init__(("127.0.0.1", port), Handler)
 
@@ -57,7 +66,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def _handle(self, *, write: bool) -> None:
         try:
-            self._validate_origin()
+            self._validate_origin(write=write)
             path = urlsplit(self.path).path
             server = cast(ScoutServer, self.server)
             service = server.service
@@ -75,6 +84,10 @@ class Handler(BaseHTTPRequestHandler):
                 if write and action == "/resume":
                     payload = Resume.model_validate_json(self._body())
                     self._run(service.resume(run_id, payload), 202)
+                    return
+                if write and action == "/approve":
+                    approval = Approval.model_validate_json(self._body(), strict=True)
+                    self._run(service.approve(run_id, approval), 202)
                     return
                 if not write and action in {None, "/brief.json", "/brief.md"}:
                     run = service.read(run_id)
@@ -99,15 +112,18 @@ class Handler(BaseHTTPRequestHandler):
         except (OSError, ValueError):
             self._fail(500, "request_failed", "The request could not be processed.")
 
-    def _validate_origin(self) -> None:
+    def _validate_origin(self, *, write: bool) -> None:
         server = cast(ScoutServer, self.server)
-        host = f"127.0.0.1:{server.server_port}"
-        if self.headers.get("Host") != host:
-            raise ApiFailure(403, "invalid_host", "Open the app using its loopback URL.")
-        origin = self.headers.get("Origin")
-        if (origin is not None and origin != f"http://{host}") or self.headers.get(
-            "Sec-Fetch-Site"
-        ) == "cross-site":
+        local_host = f"127.0.0.1:{server.server_port}"
+        expected_origin = server.public_origin or f"http://{local_host}"
+        allowed_hosts = {local_host, urlsplit(expected_origin).netloc}
+        hosts = self.headers.get_all("Host", [])
+        if len(hosts) != 1 or hosts[0] not in allowed_hosts:
+            raise ApiFailure(403, "invalid_host", "Open the app using its configured URL.")
+        origins = self.headers.get_all("Origin", [])
+        if (origins and origins != [expected_origin]) or (
+            write and self.headers.get("Sec-Fetch-Site") == "cross-site"
+        ):
             raise ApiFailure(403, "cross_origin", "Use the app from its own browser tab.")
 
     def _body(self) -> bytes:

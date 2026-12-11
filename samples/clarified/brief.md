@@ -1,6 +1,6 @@
 # Software Engineer · New York City
 
-The search found 21 matching openings for Software Engineer in New York City across the boards checked. Of 12 analyzed postings, 12 were published in the last 30 days.
+The search found 20 matching openings for Software Engineer in New York City across the boards checked. Of 12 analyzed postings, 12 were published in the last 30 days.
 
 **Hiring outlook · Competitive**
 
@@ -12,7 +12,7 @@ The search found 21 matching openings for Software Engineer in New York City acr
 
 **Medium confidence · 12 postings**
 
-The widest matching query returned 21 relevant postings. 12 analyzed postings across 5 employers include 12 published in the last 30 days. Notion leads this sample with 3.
+The widest matching query returned 20 relevant postings. 12 analyzed postings across 5 employers include 12 published in the last 30 days. Notion leads this sample with 3.
 
 Evidence IDs · 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12
 
@@ -68,10 +68,13 @@ Middle 50% of posting midpoints · USD 290,000–355,500 / year
 - Postings analyzed · 12
 - What specific job title or discipline should the search use? → Software Engineer
 - Which city or metro should the search cover? Include the state or country, or name a state or country and confirm statewide or nationwide scope. → New York City
-- Attempt 1 · 21 days · ashby-live · model choice · 8 matched · 8 added
+- Search plan decision · edit
+  - Proposed · Software Engineer, software developer, software development engineer · New York City · any · seniority any · up to 30 days initially · target 12 · as of 2026-12-12
+  - Approved · Software Engineer, software developer, software development engineer · New York City · any · seniority any · up to 28 days initially · target 12 · as of 2026-12-12
+- Attempt 1 · 19 days · ashby-live · model choice · 7 matched · 7 added
   - Titles · Software Engineer
   - Boards · openai, ramp, notion, perplexity, ashby, cohere, replit, posthog
-- Attempt 2 · 45 days · ashby-live · model choice · 21 matched · 4 added
+- Attempt 2 · 43 days · ashby-live · model choice · 20 matched · 5 added
   - Titles · Software Engineer
   - Boards · openai, ramp, notion, perplexity, ashby, cohere, replit, posthog
 - Volume covers the configured public job boards and search window.
@@ -80,7 +83,7 @@ Middle 50% of posting midpoints · USD 290,000–355,500 / year
 - Pay disclosure counts parseable structured base pay in any currency. Comparable figures use the requested currency. Currency conversion is excluded. Multiple bands in the same currency are combined across published tiers.
 - Skill counts prefer source-grounded model extraction. Postings without usable model evidence use a limited dictionary of visible skill mentions.
 - Hiring outlook uses observed job demand as a proxy. Candidate supply, applicants, and time-to-hire are unavailable.
-- The analysis cap retained 12 of up to 21 relevant postings returned by an individual query.
+- The analysis cap retained 12 of up to 20 relevant postings returned by an individual query.
 
 ## Sources
 

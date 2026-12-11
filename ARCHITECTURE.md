@@ -1,39 +1,89 @@
 # Architecture
 
+Talent Market Scout gives a hiring reviewer a market brief whose figures trace back to the postings inspected. One Python service serves the browser and owns the LangGraph worker. The model and jobs provider are injected boundaries. The same workflow can analyze an online source or a capture with a fixed reference date.
+
 ```mermaid
-flowchart TD
-    R[Reviewer in local browser] --> A[Loopback HTTP API]
-    A --> I[Validate and mask intake]
-    I --> C{Role and location clear?}
-    C -->|Clarify| H[interrupt with targeted questions]
-    H -->|Command resume on same thread| C
-    C -->|Clear| P[Plan date window and title variants]
-    P --> F[Model selects a bound jobs tool call]
-    F --> J[Ashby live API or normalized snapshot]
-    J --> D[Filter and deduplicate]
-    D --> E{Target reached or two expansions used?}
-    E -->|Expand window| P
-    E -->|Continue| B[Analyze bounded batches]
-    B --> M[Merge source-grounded metrics]
-    M --> O[Pydantic market brief]
-    O --> A
-    A <--> S[(SQLite run state and graph checkpoints)]
-    F --> L[Ollama model on loopback]
-    B --> L
+C4Container
+    title Talent Market Scout system and data flow
+    Person(reviewer, "Hiring reviewer", "Specifies a market and reviews its evidence")
+    System_Boundary(scout, "Talent Market Scout") {
+        Container(ui, "Web UI", "HTML, CSS, JavaScript", "Intake, review and export")
+        Container(api, "API and graph worker", "Python, LangGraph", "Orchestrates searches and calculates the brief")
+        ContainerDb(store, "Local storage", "SQLite and JSON", "Run revisions, checkpoints and staged postings")
+    }
+    System_Ext(llm, "Ollama", "Local model inference")
+    System_Ext(jobs, "Ashby", "Public employer job boards")
+    Rel(reviewer, ui, "Submits and reviews requests")
+    Rel(ui, api, "Polls runs and submits decisions", "JSON over HTTP")
+    Rel(api, store, "Reads and writes durable state")
+    Rel(api, llm, "Sends bounded search choices and posting batches", "Loopback HTTP")
+    Rel(api, jobs, "Reads configured boards in live mode", "HTTPS")
 ```
 
-## Contracts and state
+## Graph
 
-- `POST /api/runs` takes role, location, seniority, work mode, and currency. It returns a run ID with status. An optional idempotency key safely replays a matching start.
-- `GET /api/runs/{id}` returns the request, status, pending questions, version, brief, and any safe error. `POST /api/runs/{id}/resume` takes answers keyed by question and the observed version.
-- `GET /api/runs/{id}/brief.json` and `GET /api/runs/{id}/brief.md` export the same completed result.
-- The typed graph state stores the masked request, pending questions, clarification history, selected queries and attempts, normalized postings, analysis assumptions, and final brief. A run ID is also the LangGraph thread ID.
-- SQLite stores run identity, request and status, idempotency key, revision, and the current API result. LangGraph maintains versioned `checkpoints` and `writes` tables for node state and pending interrupts. The single worker serializes processing and claims a revision before resume.
+```mermaid
+flowchart TD
+    I[intake] --> Q{Questions pending?}
+    Q -->|Yes| C["clarify · interrupt for answers"]
+    C -->|Resume and validate| Q
+    Q -->|No| P["plan · freeze date and search scope"]
+    P --> R["review_plan · interrupt for approval or edits"]
+    R -->|Valid decision on this thread| F["fetch · select and invoke search_jobs"]
+    F --> E{Below target with another wider search available?}
+    E -->|Yes, at most twice| F
+    E -->|No| D[analyse]
+    D -->|One Send per nonempty batch| B["analyse_batch · up to 6 postings"]
+    D -->|No postings| M[merge_analysis]
+    B -->|All batch tasks complete| M
+    M --> W["brief · validate MarketBrief"]
+```
 
-## Evidence
+A reviewer can edit titles, location, seniority, work mode, the initial maximum lookback, and the target of 1–500 unique postings. The target also caps the retained sample. The model chooses between recent and coverage options exposed by the bound LangChain `@tool("search_jobs")`. For the default plan those options span 21 or 30 days on the first search, 45 or 60 on the second, and 75 or 90 on the third. A recent search starts with the primary title. Coverage includes every approved title variant. Subsequent recent searches retain the previous title set. An edited initial maximum shifts the windows by the same number of days. Windows stay between 1 and 180 days, and fetching ends when the available options have been exhausted. Each selected query, source issue, match count and incremental unique count is recorded.
 
-A search option fixes allowed titles, location, work mode, lookback, target, and the run's reference date. The adapter computes the full deduplicated match count, then retains up to the requested analysis cap. The choices and counts are saved with the run. Broadening widens the lookback with the requested location and remote intent. Date and title filtering and deduplication occur before counting. Every insight lists its contributing posting IDs. Salary statistics are computed from comparable structured base pay in the requested currency. Skill extraction uses posting IDs and source quotes, then merges aliases and counts once per posting.
+`analyse` dispatches independent `Send` tasks with a source-row offset and up to six postings. LangGraph runs up to three concurrently by default. Each worker requests a Pydantic batch response, checks source IDs and quotes, and writes its own offset in the reducer. The merge reads offsets numerically, so completion order cannot change the order of the assembled batches. Malformed model output gets one retry. After retry exhaustion or model unavailability, the affected batch records a caveat. Postings without usable model evidence use the skill dictionary. The brief computes pay, demand, evidence counts and confidence from source records.
 
-## Security boundary
+## Typed checkpoint state
 
-The web service and model bind to numeric loopback. Runtime data sources are a local snapshot or an explicitly selected HTTPS Ashby host. The application bounds bodies, response sizes, tool arguments, timeout, and requests. The macOS offline launcher also restricts outbound sockets to loopback. The live launcher permits the implemented fixed-host provider requests. The browser uses same-origin assets and APIs. Mask hiring and provider text before checkpointing or sending it to the model. Treat posting descriptions as data, and validate model replies against schemas and source text. Store user data locally and keep it out of version control.
+`ScoutState` is a `TypedDict` with optional keys because the graph fills fields across several steps. Domain records are JSON-compatible dictionaries validated through Pydantic at their boundaries. The LangGraph thread ID is the API run ID and lives in the invocation configuration. [Graph implementation](src/talent_scout/graph.py) · [Domain contracts](src/talent_scout/schemas.py)
+
+| Field | Meaning |
+| --- | --- |
+| `request` | Masked `HiringRequest` with role, location, seniority, work mode and currency. Answers and accepted scope edits update the effective request. |
+| `questions` | Pending `Question` records keyed by role or location. An empty list routes to planning. |
+| `clarifications` | Ordered `Clarification` history. Each answer is linked to its question, including an answer that required a follow-up. |
+| `plan` | `SearchQuery` with approved titles, geography, work mode, seniority, initial lookback, target and reference date. Holds the proposal while approval is pending. |
+| `approval` | `PlanApproval` with the action and complete proposed and approved plans. Older completed runs can lack this field. |
+| `attempts` | Ordered `SearchAttempt` records with the executed query, model or fallback choice, boards, errors, matched count and newly retained count. |
+| `postings` | Unique retained `Posting` records with source ID and URL, employer, geography, description, publication date and structured salaries. |
+| `batch_results` | Offset-keyed map of observations and an optional caveat for each dispatched batch. Updates merge by key so a replay replaces that batch's entry. |
+| `observations` | Merged `SkillObservation` records containing posting IDs, skill names and supporting quotes. Aggregation separately checks aliases and counts once per posting. |
+| `assumptions` | Ordered caveats collected while selecting the search tool and analyzing batches. |
+| `brief` | Validated `MarketBrief` containing the effective request, summary, insights, recommendations, outlook, metrics, evidence and run notes. Both exports use this value. |
+
+## API and storage
+
+| Endpoint | Contract |
+| --- | --- |
+| `POST /api/runs` | Supply a hiring request. Returns HTTP 202 with a run ID and version. An optional `Idempotency-Key` replays a matching start. |
+| `GET /api/runs/{id}` | Returns the current version, status and request, plus questions for `awaiting_input`, a proposal for `awaiting_plan`, a brief for `completed`, or a safe error for `failed`. |
+| `POST /api/runs/{id}/resume` | Send the observed version and `answers` keyed by the pending question keys. Returns HTTP 202. The worker passes the masked answers to `Command(resume=...)`. |
+| `POST /api/runs/{id}/approve` | Send the observed version to approve. To edit, include the complete proposed `plan` with the desired changes and original `as_of`. Returns HTTP 202. The worker resumes with `{"action":"approve"}` or `{"action":"edit","edits":{...}}`. |
+| `GET /api/runs/{id}/brief.json` and `/brief.md` | Download the completed brief. HTTP 409 indicates that execution is pending. |
+
+A repeated identical decision at the same observed revision returns the current run. A conflicting or stale decision receives HTTP 409. Invalid payloads receive HTTP 422. The single worker processes one run at a time. The service admits up to eight running or queued investigations. [HTTP adapter](src/talent_scout/server.py) · [Worker and storage transactions](src/talent_scout/service.py)
+
+| Location | Stored data and write rule |
+| --- | --- |
+| `runs.sqlite3` / `runs` | `id` primary key, status, current serialized API payload including version, optional unique idempotency key and request digest. Older resume-version and resume-digest columns support previously accepted requests. |
+| `runs.sqlite3` / `decisions` | Composite primary key `(run_id, version)`, decision kind, request signature, masked resume command and target interrupt ID. The service inserts the decision and advances the run revision in one immediate transaction. |
+| `checkpoints.sqlite3` | LangGraph's SQLite saver persists thread checkpoints and task writes, including pending interrupts. The worker resumes graph execution with synchronous checkpoint durability. |
+| Snapshot JSON | An atomic capture of normalized jobs and source issues supports offline replay against a fixed date. |
+
+Before sending a stored command, the worker binds it to the current LangGraph interrupt ID. After a restart it can replay that command while its interrupt is pending, publish the subsequent pause, or continue from an unfinished graph step. This prevents clarification answers from approving a later plan when the process stops between graph progress and publishing its API status. Older checkpoints pending their first fetch enter plan review. Older runs with an existing search use their collected evidence and can enter the same parallel analysis path. Their briefs preserve the original absence of an approval decision.
+
+## Security and operating boundary
+
+The service and model bind to loopback. An HTTPS reverse proxy can present the UI under an explicitly configured public origin. The HTTP adapter validates the Host header, browser Origin, request sizes and content type. The browser uses same-origin assets and APIs. Masking runs on request fields, human edits and provider text before their normal persistence and inference paths. Model tool arguments select from validated options, and the provider constructs requests to fixed Ashby hosts. The macOS offline launcher confines outbound sockets to loopback. The live launcher explicitly enables public job-board reads.
+
+The service uses local files and run IDs for a single reviewer or an assessment demonstration. It has no account boundary between holders of the same run URL. Public model and provider rate, storage, and exposure limits depend on the deployment. Runtime, data and model provenance are recorded separately. [Dependency inventory](DEPENDENCIES.md)

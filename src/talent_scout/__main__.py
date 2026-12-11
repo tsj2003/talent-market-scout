@@ -79,7 +79,7 @@ def main() -> int:
             )
             try:
                 app.recover_interrupted_jobs()
-                with ScoutServer(app, port) as http:
+                with ScoutServer(app, port, public_origin=settings.public_origin) as http:
                     print(f"Talent Market Scout ready at http://127.0.0.1:{http.server_port}", flush=True)
                     http.serve_forever()
             finally:

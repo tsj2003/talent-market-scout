@@ -2,16 +2,20 @@
 
 ## Architecture
 
-The graph has six nodes for intake, clarification, planning, fetch, analysis and brief generation. Its state carries the validated request, questions and answers, a frozen search plan, attempted queries, the retained postings, grounded skill observations and the brief. Intake selects either clarification or planning. Each search result selects analysis or another fetch, with at most two expansions. A model chooses one bounded LangChain tool argument from each set of search options. Python filters the results and calculates the figures. Batches of up to six postings go to the local model. A structured reply supplies skills and quotes that the app verifies against the matching posting.
+A typed LangGraph state carries the hiring request, questions and answers, proposed and approved search plan, attempted queries, normalized postings, batch results and final Pydantic brief. A model selects a bounded option on a LangChain jobs tool. Python searches the configured employer boards and records the matching and retained counts. Sparse results can trigger two progressively wider searches. Each insight links back to its evidence IDs. [Graph and state fields](ARCHITECTURE.md)
+
+LangGraph’s Send API distributes batches of up to six postings to three concurrent workers by default. Each worker asks the local model for posting IDs, skills and verbatim quotes. The graph checks the quotes and merges batch results by source position. Python calculates the reported demand, salary percentiles, skill counts and confidence labels from the evidence. JSON and Markdown come from the same validated brief.
 
 ## Human review
 
-A vague title or geography creates one or two questions and calls LangGraph `interrupt`. The run UUID is also the graph's thread ID. The API returns questions and the current revision. It claims that revision before invoking `Command(resume=...)` against a SQLite checkpoint. The graph revalidates each answer, retains the dialogue, and asks again if it still needs precision. The browser reloads the same thread from its run URL.
+An ambiguous role or location triggers one or two focused questions. A vague answer can lead to another question. Every new run then pauses with its title variants, geography, work mode, seniority, initial lookback and target. The reviewer can approve the proposal or edit it before the first fetch. Planning freezes the reference date when it creates the proposal. The graph reuses it after approval, restart and any search expansion.
+
+The browser polls the same run URL. Each submission names its observed revision. The worker binds the decision to a pending interrupt and invokes `Command(resume=...)` on the original SQLite-backed thread. Run notes preserve the clarification history, proposed and approved scopes, actual queries and fallbacks.
 
 ## Failure modes
 
-The source is a fixed group of public Ashby boards, so its count cannot represent the entire market. The latest published date can overstate fresh demand when a job is reposted. A narrow or inconsistent title match can omit good evidence. Salary metrics can skew toward employers who disclose structured base pay. They exclude other currencies and free-text salary. Skill extraction is limited by the model and visible source wording. The outlook measures demand signals and lacks candidate supply. Partial source errors, fallbacks, and low evidence counts appear in the brief.
+The configured Ashby boards favor technology employers. Reposts can look recent and English title matching can miss relevant jobs. Salary figures describe only comparable advertised base pay. The outlook uses observed demand and lacks candidate supply. A model can miss a skill beyond the excerpt or misinterpret qualification language. A malformed structured reply receives one retry. A failed batch uses a limited skill dictionary and adds a caveat while successful batches keep their model evidence.
 
 ## Next steps
 
-I would add another licensed jobs provider and measure how coverage changes, then evaluate title and skill extraction against an independently labeled set. A reviewer-approved search plan and explicit supply data would improve scope control and the hiring outlook.
+I would evaluate title and skill extraction against independently labeled postings, measure the additional coverage of a second licensed jobs source, and validate the outlook against time-to-fill or candidate supply data. The current system can substantiate employer activity more directly than it can substantiate hiring difficulty.

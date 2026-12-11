@@ -35,6 +35,15 @@ def test_clear_request_renders_evidence_and_downloads(
         page.get_by_role("textbox", name="Currency").fill("usd")
         enter_request(page, "Software Engineer", "San Francisco")
 
+        expect(page.get_by_role("status")).to_have_text("Needs approval", timeout=15_000)
+        expect(page.get_by_role("heading", name="Review the search plan")).to_be_focused()
+        expect(page.get_by_role("heading", name="Clarify the request")).to_be_hidden()
+        expect(page.get_by_label("Job titles to search")).to_have_value(re.compile("Software Engineer"))
+        expect(page.get_by_label("Search location")).to_have_value("San Francisco")
+        with page.expect_request("**/approve") as approval:
+            page.get_by_role("button", name="Approve and search").click()
+        body = approval.value.post_data_json
+        assert isinstance(body, dict) and set(body) == {"version"}
         expect(page.get_by_role("status")).to_have_text("Complete", timeout=15_000)
         expect(page.get_by_role("heading", name="Software Engineer", exact=True)).to_be_visible()
         expect(page.get_by_role("heading", name="Clarify the request")).to_have_count(0)
@@ -58,6 +67,8 @@ def test_clear_request_renders_evidence_and_downloads(
         assert brief["request"]["role"] == "Software Engineer"
         assert brief["request"]["currency"] == "USD"
         assert brief["run_notes"]["clarifications"] == []
+        assert brief["run_notes"]["approval"]["action"] == "approve"
+        assert brief["run_notes"]["approval"]["proposed"] == brief["run_notes"]["approval"]["approved"]
         assert brief["evidence"]
 
         with page.expect_download() as markdown_result:
@@ -77,13 +88,14 @@ def test_clear_request_renders_evidence_and_downloads(
 
 
 def test_ambiguous_request_survives_reload_and_resumes_on_mobile(app_url: str, chromium: Browser) -> None:
-    page = chromium.new_page(
+    context = chromium.new_context(
         viewport={"width": 375, "height": 812},
         is_mobile=True,
         has_touch=True,
         reduced_motion="reduce",
     )
     try:
+        page = context.new_page()
         page.goto(app_url)
         page.keyboard.press("Tab")
         expect(page.get_by_role("link", name="Skip to workspace")).to_be_focused()
@@ -100,10 +112,38 @@ def test_ambiguous_request_survives_reload_and_resumes_on_mobile(app_url: str, c
         page.locator('#clarification-form input[name="role"]').fill("Software Engineer")
         page.locator('#clarification-form input[name="location"]').fill("Austin, TX")
         page.get_by_role("button", name="Continue investigation").click()
+        expect(page.get_by_role("status")).to_have_text("Needs approval", timeout=15_000)
+        expect(page.get_by_role("heading", name="Review the search plan")).to_be_focused()
+        expect(page.get_by_label("Search location")).to_have_value("Austin, TX")
+        assert parse_qs(urlsplit(page.url).query)["run"] == [run_id]
+        assert page.evaluate("document.documentElement.scrollWidth === window.innerWidth")
+        page.reload()
+        expect(page.get_by_role("heading", name="Review the search plan")).to_be_visible()
+        second_tab = context.new_page()
+        second_tab.goto(page.url)
+        expect(second_tab.get_by_role("status")).to_have_text("Needs approval")
+        page.get_by_label("Posting target").fill("5")
+        page.get_by_label("Initial lookback (days)").fill("14")
+        with page.expect_request("**/approve") as edited:
+            page.get_by_role("button", name="Approve and search").click()
+        body = edited.value.post_data_json
+        assert isinstance(body, dict)
+        edited_plan = body["plan"]
+        assert edited_plan["target"] == 5 and edited_plan["days"] == 14
+        assert edited_plan["as_of"] == "2026-12-12"
         expect(page.get_by_role("status")).to_have_text("Complete", timeout=15_000)
         expect(page.get_by_role("heading", name="Software Engineer", exact=True)).to_be_focused()
         expect(page.locator("#brief-location")).to_have_text("Austin, TX")
         expect(page.locator("#notes")).to_contain_text("Austin, TX")
+        approval = page.locator("#notes details").filter(has_text="Edited and approved search plan")
+        approval.locator("summary").click()
+        expect(approval.get_by_text("14 days ending 2026-12-12")).to_be_visible()
+        expect(page.locator("#notes")).to_contain_text("5 relevant postings")
+        with second_tab.expect_response("**/approve") as stale:
+            second_tab.get_by_role("button", name="Approve and search").click()
+        assert stale.value.status == 409
+        expect(second_tab.get_by_role("status")).to_have_text("Complete")
+        expect(second_tab.locator("#notes")).to_contain_text("5 relevant postings")
         assert parse_qs(urlsplit(page.url).query)["run"] == [run_id]
         assert page.evaluate("document.documentElement.scrollWidth === window.innerWidth")
 
@@ -112,7 +152,7 @@ def test_ambiguous_request_survives_reload_and_resumes_on_mobile(app_url: str, c
         expect(page.get_by_role("textbox", name="Job title")).to_have_value("")
         assert "run" not in parse_qs(urlsplit(page.url).query)
     finally:
-        page.close()
+        context.close()
 
 
 def test_failed_submission_keeps_request_and_can_be_retried(app_url: str, chromium: Browser) -> None:
@@ -146,6 +186,19 @@ def test_failed_submission_keeps_request_and_can_be_retried(app_url: str, chromi
         expect(location).to_have_value("San Francisco")
 
         submit.click()
+        expect(page.get_by_role("status")).to_have_text("Needs approval", timeout=15_000)
+        titles = page.get_by_label("Job titles to search")
+        approve = page.get_by_role("button", name="Approve and search")
+        titles.fill("\n".join(str(index) for index in range(9)))
+        approve.click()
+        expect(titles).to_be_focused()
+        assert not titles.evaluate("field => field.checkValidity()")
+        titles.fill("Software Engineer\nDeveloper")
+        page.route("**/approve", lambda route: route.abort("failed"), times=1)
+        approve.click()
+        expect(page.get_by_role("alert")).to_contain_text("Could not reach Talent Scout")
+        expect(titles).to_have_value("Software Engineer\nDeveloper")
+        approve.click()
         expect(page.get_by_role("status")).to_have_text("Complete", timeout=15_000)
         assert len(idempotency_keys) == 2
         assert idempotency_keys[0] and idempotency_keys[0] == idempotency_keys[1]

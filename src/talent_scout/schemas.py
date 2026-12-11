@@ -4,7 +4,9 @@ from datetime import date
 from typing import Annotated, Literal
 from urllib.parse import urlsplit
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, field_validator, model_validator
+
+from .privacy import mask_text
 
 WorkMode = Literal["any", "remote", "hybrid", "onsite"]
 Workplace = Literal["remote", "hybrid", "onsite", "unknown"]
@@ -87,6 +89,47 @@ class SearchQuery(Contract):
     days: int = Field(ge=1, le=180)
     target: int = Field(ge=1, le=500)
     as_of: date
+
+
+def _mask_edit(value: object) -> object:
+    return mask_text(value) if isinstance(value, str) else value
+
+
+_EditedTitle = Annotated[str, BeforeValidator(_mask_edit), Field(min_length=1, max_length=120)]
+
+
+class PlanEdits(Contract):
+    """Partial reviewer changes. The search date belongs to the original proposal."""
+
+    titles: Annotated[list[_EditedTitle], Field(min_length=1, max_length=8)] | None = None
+    location: _EditedTitle | None = None
+    seniority: Annotated[str, BeforeValidator(_mask_edit), Field(max_length=60)] | None = None
+    work_mode: WorkMode | None = None
+    days: Annotated[int, Field(strict=True, ge=1, le=180)] | None = None
+    target: Annotated[int, Field(strict=True, ge=1, le=500)] | None = None
+
+    @model_validator(mode="after")
+    def require_edits(self) -> "PlanEdits":
+        if not self.model_fields_set or any(getattr(self, key) is None for key in self.model_fields_set):
+            raise ValueError("Supply at least one edit and a value for each edited field.")
+        return self
+
+
+class PlanDecision(Contract):
+    action: Literal["approve", "edit"]
+    edits: PlanEdits | None = None
+
+    @model_validator(mode="after")
+    def match_action(self) -> "PlanDecision":
+        if (self.action == "edit") != (self.edits is not None):
+            raise ValueError("An edit decision requires edits. An approval accepts the proposal as supplied.")
+        return self
+
+
+class PlanApproval(Contract):
+    action: Literal["approve", "edit"]
+    proposed: SearchQuery
+    approved: SearchQuery
 
 
 class SourceIssue(Contract):
@@ -181,6 +224,7 @@ class Outlook(Contract):
 
 class RunNotes(Contract):
     clarifications: list[Clarification]
+    approval: PlanApproval | None = None
     postings_analyzed: Count
     assumptions: list[str]
     attempts: list[SearchAttempt]

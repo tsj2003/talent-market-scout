@@ -69,6 +69,15 @@ def brief_markdown(brief: MarketBrief) -> str:
     ]
     for item in brief.run_notes.clarifications:
         report += [f"- {_text(item.question.prompt)} → {_text(item.answer) or '(blank answer)'}"]
+    if approval := brief.run_notes.approval:
+        report += [f"- Search plan decision · {approval.action}"]
+        for label, reviewed in (("Proposed", approval.proposed), ("Approved", approval.approved)):
+            titles = ", ".join(_text(title) for title in reviewed.titles)
+            report += [
+                f"  - {label} · {titles} · {_text(reviewed.location)} · {reviewed.work_mode} · "
+                f"seniority {_text(reviewed.seniority) or 'any'} · up to {reviewed.days} days initially · "
+                f"target {reviewed.target} · as of {reviewed.as_of.isoformat()}"
+            ]
     for attempt in brief.run_notes.attempts:
         query = attempt.query
         report += [

@@ -1,13 +1,18 @@
 """Exercise the API using its real HTTP, SQLite and graph boundaries."""
 
 import json
+import sqlite3
 from concurrent.futures import ThreadPoolExecutor
+from threading import Thread
 from time import monotonic, sleep
 from typing import cast
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-from talent_scout.service import Run
+import pytest
+
+from talent_scout.server import ScoutServer
+from talent_scout.service import Run, Service
 
 
 def _call(
@@ -62,7 +67,14 @@ def test_inspect_conflict_and_mask_before_checkpoint(app_url: str) -> None:
     }
     assert _call(url, payload)[0] == 202
     assert _call(url, payload)[0] == 202
+    proposed = _settled(run_url)
+    assert proposed.status == "awaiting_plan" and proposed.plan is not None
+    approval_url = f"{run_url}/approve"
+    approval: dict[str, object] = {"version": proposed.version}
+    assert _call(approval_url, approval)[0] == 202
     completed = _settled(run_url)
+    assert _call(approval_url, approval)[1]["version"] == completed.version
+    assert _call(url, payload)[1]["version"] == completed.version
     assert completed.brief is not None
     assert completed.status == "completed"
     assert completed.brief.run_notes.clarifications[1].answer == "Austin, TX"
@@ -113,3 +125,104 @@ def test_normalized_overflow_stays_out_of_storage(app_url: str) -> None:
     assert payload == {
         "error": {"code": "invalid_request", "message": "Check the request fields and try again."}
     }
+
+
+def test_review_edits_are_validated_revisioned_and_exported(app_url: str) -> None:
+    _, initial = _call(f"{app_url}/api/runs", {"role": "Software Engineer", "location": "San Francisco"})
+    url = f"{app_url}/api/runs/{initial['id']}"
+    run = _settled(url)
+    assert run.status == "awaiting_plan" and run.plan
+    plan = run.plan.model_dump(mode="json")
+    review = f"{url}/approve"
+    invalid_edits: tuple[dict[str, object], ...] = (
+        {"as_of": "2000-01-01"},
+        {"unexpected": True},
+        {"titles": []},
+        {"target": 501},
+        {"target": True},
+        {"days": 0},
+        {"location": "ﬃ" * 60},
+    )
+    for invalid in invalid_edits:
+        assert _call(review, {"version": run.version, "plan": plan | invalid})[0] == 422
+    assert _call(f"{url}/resume", {"version": run.version, "answers": {}})[0] == 409
+    assert _call(review, {"version": run.version - 1})[0] == 409
+    assert _settled(url) == run
+    edited = plan | {"location": "Austin contact@example.test", "target": 4, "days": 7}
+    command = {"plan": edited, "version": run.version}
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        assert [status for status, _ in pool.map(lambda _: _call(review, command), range(2))] == [202, 202]
+    assert _call(review, {"version": run.version})[0] == 409
+    final = _settled(url)
+    assert final.brief and final.brief.run_notes.approval
+    notes = final.brief.run_notes
+    assert notes.approval and notes.approval.action == "edit"
+    assert notes.approval.proposed == run.plan
+    assert notes.approval.approved.location == "Austin [redacted]"
+    assert notes.attempts[0].query == notes.approval.approved
+    assert notes.postings_analyzed == 4
+    assert "contact@example.test" not in final.brief.model_dump_json()
+    with urlopen(f"{url}/brief.md", timeout=4) as response:
+        markdown = response.read().decode()
+    assert "Search plan decision · edit" in markdown
+    assert "Proposed ·" in markdown and "Approved ·" in markdown
+    assert "contact@example.test" not in markdown
+
+
+def test_recovery_of_accepted_review_and_completed_checkpoint(
+    app_url: str, service: Service, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _, initial = _call(f"{app_url}/api/runs", {"role": "Software Engineer", "location": "San Francisco"})
+    url = f"{app_url}/api/runs/{initial['id']}"
+    paused = _settled(url)
+    # Emulate process exit after the approval transaction, before the worker gets scheduled.
+    with monkeypatch.context() as patch:
+        patch.setattr(service._executor, "submit", lambda *args: None)
+        assert _call(f"{url}/approve", {"version": paused.version})[0] == 202
+    queued = service.read(paused.id)
+    assert queued.status == "running"
+    service.recover_interrupted_jobs()
+    completed = _settled(url)
+    assert completed.status == "completed" and completed.brief and completed.brief.run_notes.approval
+    # Emulate exit between the durable graph checkpoint and the API status update.
+    with sqlite3.connect(service.directory / "runs.sqlite3") as db:
+        db.execute(
+            "UPDATE runs SET payload=?,status='running' WHERE id=?", (queued.model_dump_json(), queued.id)
+        )
+    service.recover_interrupted_jobs()
+    assert _settled(url) == completed
+
+
+def test_recovery_recognizes_next_pause_after_preceding_review(app_url: str, service: Service) -> None:
+    _, run = _call(f"{app_url}/api/runs", {"role": "Engineer", "location": "Texas"})
+    url = f"{app_url}/api/runs/{run['id']}"
+    clarify = _settled(url)
+    version = clarify.version
+    status, queued = _call(
+        f"{url}/resume",
+        {"version": version, "answers": {"role": "Software Engineer", "location": "San Francisco"}},
+    )
+    assert status == 202
+    review = _settled(url)
+    assert review.status == "awaiting_plan"
+    with sqlite3.connect(service.directory / "runs.sqlite3") as db:
+        db.execute("UPDATE runs SET payload=?,status='running' WHERE id=?", (json.dumps(queued), review.id))
+    service.recover_interrupted_jobs()
+    assert _settled(url) == review
+
+
+def test_public_proxy_origin_validation(service: Service) -> None:
+    origin = "https://scout.example.test"
+    with ScoutServer(service, 0, public_origin=origin) as server:
+        thread = Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        url = f"http://127.0.0.1:{server.server_port}/api/runs"
+        headers = {"Host": "scout.example.test", "Origin": origin}
+        try:
+            assert _call(url, {"role": "Engineer"}, headers)[0] == 202
+            assert _call(url, {"role": "Engineer"}, headers | {"Origin": "https://bad.test"})[0] == 403
+            assert _call(url, {"role": "Engineer"}, headers | {"Host": "unknown.test"})[0] == 403
+            assert _call(url, {"role": "Engineer"}, headers | {"Sec-Fetch-Site": "cross-site"})[0] == 403
+        finally:
+            server.shutdown()
+            thread.join(2)

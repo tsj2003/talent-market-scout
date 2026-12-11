@@ -4,7 +4,7 @@ A local hiring research workspace. Enter a role and location, clarify an ambiguo
 
 ## Run locally
 
-Install [uv](https://docs.astral.sh/uv/), [Ollama](https://ollama.com/), and Make. Start Ollama if its server is inactive. The default Qwen3 4B download is about 2.5 GB. Use Python 3.12 and leave room for the model and Chromium.
+On macOS or Linux, install [uv](https://docs.astral.sh/uv/), [Ollama](https://ollama.com/), and Make. Start Ollama if its server is inactive. The default Qwen3 4B download is about 2.5 GB. Use Python 3.12 and leave room for the model and Chromium.
 
 ```sh
 make setup
@@ -20,7 +20,7 @@ make capture
 make serve
 ```
 
-On macOS, `make serve` restricts outbound connections to loopback. Other hosts can use the same snapshot mode with their own loopback-only egress controls. The model service should use only staged, local models. Capture and live mode explicitly allow the fixed Ashby host. The app serves HTML, JavaScript, and CSS locally.
+On macOS, `make serve` restricts outbound connections to loopback. Linux deployments can use the same snapshot mode with host loopback-only egress controls. The model service should use only staged, local models. Capture and live mode explicitly allow the fixed Ashby host. The app serves HTML, JavaScript, and CSS locally.
 
 Settings can come from environment variables or a local `.env` based on [the example](.env.example). Process values take precedence. Set `SCOUT_TARGET` to change the minimum evidence target and the maximum number of postings analyzed, up to 500. Set `SCOUT_BOARDS` to a comma-separated subset of `openai,ramp,notion,perplexity,ashby,cohere,replit,posthog`. To replay a capture against the original reference date, run:
 

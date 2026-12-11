@@ -1,0 +1,309 @@
+{
+  "request": {
+    "role": "Software Engineer",
+    "location": "San Francisco",
+    "seniority": "",
+    "work_mode": "any",
+    "currency": "USD"
+  },
+  "summary": "The search found 18 matching openings for Software Engineer in San Francisco across the boards checked. Of 12 analyzed postings, 12 were published in the last 30 days.",
+  "insights": [
+    {
+      "key": "demand",
+      "title": "Demand and volume",
+      "finding": "The widest matching query returned 18 relevant postings. 12 analyzed postings across 3 employers include 12 published in the last 30 days. OpenAI leads this sample with 6.",
+      "confidence": "Medium",
+      "evidence_count": 12,
+      "posting_ids": [
+        "ashby:openai:5b9d3824-12a3-4574-9d85-932b690ad43f",
+        "ashby:perplexity:a095d600-f2a8-456b-bfc5-a6767be0a90b",
+        "ashby:perplexity:db7270c8-3eeb-45aa-b759-b65b9638c4a0",
+        "ashby:openai:afbb911e-31db-4cfc-959a-87bbe8912f09",
+        "ashby:perplexity:aafb1cde-3545-4c6f-ac57-6a8d462199c3",
+        "ashby:notion:6cc63b00-3a79-4f34-ae85-7b7283ecbf1d",
+        "ashby:openai:cc51d660-e03a-498f-bd45-44525ba3dffa",
+        "ashby:openai:d7dfc19d-e508-4522-91fa-e31c3b612a47",
+        "ashby:openai:1fcff8ac-eb85-47f9-9206-62937dcb1f3b",
+        "ashby:perplexity:b36dddf5-83e6-465a-8009-01c32e284c44",
+        "ashby:notion:17338911-9313-4146-90f5-abd9fa5a17b0",
+        "ashby:openai:e9cf36bb-7663-4dd7-a3a4-f18628bb4703"
+      ]
+    },
+    {
+      "key": "compensation",
+      "title": "Compensation",
+      "finding": "10 of 12 postings (83%) disclosed structured base pay. 10 were comparable in USD, with an annual median of 336,000.",
+      "confidence": "Medium",
+      "evidence_count": 10,
+      "posting_ids": [
+        "ashby:openai:5b9d3824-12a3-4574-9d85-932b690ad43f",
+        "ashby:perplexity:a095d600-f2a8-456b-bfc5-a6767be0a90b",
+        "ashby:perplexity:db7270c8-3eeb-45aa-b759-b65b9638c4a0",
+        "ashby:openai:afbb911e-31db-4cfc-959a-87bbe8912f09",
+        "ashby:perplexity:aafb1cde-3545-4c6f-ac57-6a8d462199c3",
+        "ashby:openai:cc51d660-e03a-498f-bd45-44525ba3dffa",
+        "ashby:openai:d7dfc19d-e508-4522-91fa-e31c3b612a47",
+        "ashby:openai:1fcff8ac-eb85-47f9-9206-62937dcb1f3b",
+        "ashby:perplexity:b36dddf5-83e6-465a-8009-01c32e284c44",
+        "ashby:openai:e9cf36bb-7663-4dd7-a3a4-f18628bb4703"
+      ]
+    },
+    {
+      "key": "skills",
+      "title": "Requested skills",
+      "finding": "Distributed systems appeared in 3 unique postings, the most frequent verifiable skill.",
+      "confidence": "Medium",
+      "evidence_count": 12,
+      "posting_ids": [
+        "ashby:openai:5b9d3824-12a3-4574-9d85-932b690ad43f",
+        "ashby:perplexity:a095d600-f2a8-456b-bfc5-a6767be0a90b",
+        "ashby:perplexity:db7270c8-3eeb-45aa-b759-b65b9638c4a0",
+        "ashby:openai:afbb911e-31db-4cfc-959a-87bbe8912f09",
+        "ashby:perplexity:aafb1cde-3545-4c6f-ac57-6a8d462199c3",
+        "ashby:notion:6cc63b00-3a79-4f34-ae85-7b7283ecbf1d",
+        "ashby:openai:cc51d660-e03a-498f-bd45-44525ba3dffa",
+        "ashby:openai:d7dfc19d-e508-4522-91fa-e31c3b612a47",
+        "ashby:openai:1fcff8ac-eb85-47f9-9206-62937dcb1f3b",
+        "ashby:perplexity:b36dddf5-83e6-465a-8009-01c32e284c44",
+        "ashby:notion:17338911-9313-4146-90f5-abd9fa5a17b0",
+        "ashby:openai:e9cf36bb-7663-4dd7-a3a4-f18628bb4703"
+      ]
+    }
+  ],
+  "recommendations": {
+    "job_title": "Software Engineer",
+    "salary_band": {
+      "currency": "USD",
+      "period": "year",
+      "min": 220000.0,
+      "p25": 316250.0,
+      "median": 336000.0,
+      "p75": 385875.0,
+      "max": 1100000.0,
+      "observations": 10
+    },
+    "lead_skills": [
+      "Distributed systems"
+    ]
+  },
+  "outlook": {
+    "level": "Competitive",
+    "reason": "12 recent postings indicate ongoing demand in the boards checked."
+  },
+  "metrics": {
+    "postings": 12,
+    "matching_postings": 18,
+    "posted_last_30": 12,
+    "pay_disclosed": 10,
+    "usable_pay": 10,
+    "pay": {
+      "currency": "USD",
+      "period": "year",
+      "min": 220000.0,
+      "p25": 316250.0,
+      "median": 336000.0,
+      "p75": 385875.0,
+      "max": 1100000.0,
+      "observations": 10
+    },
+    "employers": [
+      {
+        "name": "OpenAI",
+        "count": 6
+      },
+      {
+        "name": "Perplexity",
+        "count": 4
+      },
+      {
+        "name": "Notion",
+        "count": 2
+      }
+    ],
+    "skills": [
+      {
+        "name": "Distributed systems",
+        "count": 3
+      },
+      {
+        "name": "agent engine",
+        "count": 1
+      },
+      {
+        "name": "AI expertise",
+        "count": 1
+      },
+      {
+        "name": "AWS",
+        "count": 1
+      },
+      {
+        "name": "Data analysis",
+        "count": 1
+      },
+      {
+        "name": "full-stack",
+        "count": 1
+      },
+      {
+        "name": "Google Cloud",
+        "count": 1
+      },
+      {
+        "name": "infrastructure security",
+        "count": 1
+      },
+      {
+        "name": "internal applications",
+        "count": 1
+      },
+      {
+        "name": "multimodal",
+        "count": 1
+      }
+    ]
+  },
+  "evidence": [
+    {
+      "id": "ashby:openai:5b9d3824-12a3-4574-9d85-932b690ad43f",
+      "title": "Software Engineer, Workplace Systems",
+      "employer": "OpenAI",
+      "url": "https://jobs.ashbyhq.com/openai/5b9d3824-12a3-4574-9d85-932b690ad43f",
+      "location": "Mountain View, California, United States; San Francisco, California, United States",
+      "published_at": "2026-12-11"
+    },
+    {
+      "id": "ashby:perplexity:a095d600-f2a8-456b-bfc5-a6767be0a90b",
+      "title": "Member of Technical Staff (AI Software Engineer, Agent Engine)",
+      "employer": "Perplexity",
+      "url": "https://jobs.ashbyhq.com/perplexity/a095d600-f2a8-456b-bfc5-a6767be0a90b",
+      "location": "San Francisco, California, United States",
+      "published_at": "2026-12-11"
+    },
+    {
+      "id": "ashby:perplexity:db7270c8-3eeb-45aa-b759-b65b9638c4a0",
+      "title": "Member of Technical Staff (Software Engineer, AI Policy and Strategic Initiatives)",
+      "employer": "Perplexity",
+      "url": "https://jobs.ashbyhq.com/perplexity/db7270c8-3eeb-45aa-b759-b65b9638c4a0",
+      "location": "San Francisco, California, United States; Washington D.C., District of Columbia, United States",
+      "published_at": "2026-12-11"
+    },
+    {
+      "id": "ashby:openai:afbb911e-31db-4cfc-959a-87bbe8912f09",
+      "title": "Principal Software Engineer, Model Serving Platform (Performance)",
+      "employer": "OpenAI",
+      "url": "https://jobs.ashbyhq.com/openai/afbb911e-31db-4cfc-959a-87bbe8912f09",
+      "location": "San Francisco, California, United States",
+      "published_at": "2026-12-09"
+    },
+    {
+      "id": "ashby:perplexity:aafb1cde-3545-4c6f-ac57-6a8d462199c3",
+      "title": "Member of Technical Staff (Software Engineer, Voice Products)",
+      "employer": "Perplexity",
+      "url": "https://jobs.ashbyhq.com/perplexity/aafb1cde-3545-4c6f-ac57-6a8d462199c3",
+      "location": "San Francisco, California, United States",
+      "published_at": "2026-12-07"
+    },
+    {
+      "id": "ashby:notion:6cc63b00-3a79-4f34-ae85-7b7283ecbf1d",
+      "title": "Software Engineer, Infrastructure Security",
+      "employer": "Notion",
+      "url": "https://jobs.ashbyhq.com/notion/6cc63b00-3a79-4f34-ae85-7b7283ecbf1d",
+      "location": "San Francisco, California, United States; New York, New York, United States",
+      "published_at": "2026-12-07"
+    },
+    {
+      "id": "ashby:openai:cc51d660-e03a-498f-bd45-44525ba3dffa",
+      "title": "Software Engineer, Safety Data Flywheel",
+      "employer": "OpenAI",
+      "url": "https://jobs.ashbyhq.com/openai/cc51d660-e03a-498f-bd45-44525ba3dffa",
+      "location": "San Francisco, California, United States",
+      "published_at": "2026-12-04"
+    },
+    {
+      "id": "ashby:openai:d7dfc19d-e508-4522-91fa-e31c3b612a47",
+      "title": "Full-Stack Software Engineer, Child Safety Tools & Systems",
+      "employer": "OpenAI",
+      "url": "https://jobs.ashbyhq.com/openai/d7dfc19d-e508-4522-91fa-e31c3b612a47",
+      "location": "San Francisco, California, United States; New York City, United States",
+      "published_at": "2026-12-04"
+    },
+    {
+      "id": "ashby:openai:1fcff8ac-eb85-47f9-9206-62937dcb1f3b",
+      "title": "Software Engineer, Inference Services - Multicloud",
+      "employer": "OpenAI",
+      "url": "https://jobs.ashbyhq.com/openai/1fcff8ac-eb85-47f9-9206-62937dcb1f3b",
+      "location": "San Francisco, California, United States",
+      "published_at": "2026-12-03"
+    },
+    {
+      "id": "ashby:perplexity:b36dddf5-83e6-465a-8009-01c32e284c44",
+      "title": "Member of Technical Staff (Software Engineer, Privacy)",
+      "employer": "Perplexity",
+      "url": "https://jobs.ashbyhq.com/perplexity/b36dddf5-83e6-465a-8009-01c32e284c44",
+      "location": "Remote (United States), California; San Francisco, California, United States; New York City, United States",
+      "published_at": "2026-12-03"
+    },
+    {
+      "id": "ashby:notion:17338911-9313-4146-90f5-abd9fa5a17b0",
+      "title": "Software Engineer, Trust & Safety",
+      "employer": "Notion",
+      "url": "https://jobs.ashbyhq.com/notion/17338911-9313-4146-90f5-abd9fa5a17b0",
+      "location": "San Francisco, California, United States; New York, New York, United States",
+      "published_at": "2026-12-03"
+    },
+    {
+      "id": "ashby:openai:e9cf36bb-7663-4dd7-a3a4-f18628bb4703",
+      "title": "Software Engineer, Workload Validation",
+      "employer": "OpenAI",
+      "url": "https://jobs.ashbyhq.com/openai/e9cf36bb-7663-4dd7-a3a4-f18628bb4703",
+      "location": "San Francisco, California, United States",
+      "published_at": "2026-12-02"
+    }
+  ],
+  "run_notes": {
+    "clarifications": [],
+    "postings_analyzed": 12,
+    "assumptions": [
+      "Volume covers the configured public job boards and search window.",
+      "Publication dates reflect the source's latest publication and can include reposts.",
+      "Annualization uses 2,080 hours, 260 work days, 52 weeks, and 12 months. Percentiles use one range midpoint per posting.",
+      "Pay disclosure counts parseable structured base pay in any currency. Comparable figures use the requested currency. Currency conversion is excluded. Multiple bands in the same currency are combined across published tiers.",
+      "Skill counts prefer source-grounded model extraction. Postings without usable model evidence use a limited dictionary of visible skill mentions.",
+      "Hiring outlook uses observed job demand as a proxy. Candidate supply, applicants, and time-to-hire are unavailable.",
+      "The analysis cap retained 12 of up to 18 relevant postings returned by an individual query."
+    ],
+    "attempts": [
+      {
+        "attempt": 1,
+        "query": {
+          "titles": [
+            "Software Engineer"
+          ],
+          "location": "San Francisco",
+          "work_mode": "any",
+          "seniority": "",
+          "days": 21,
+          "target": 12,
+          "as_of": "2026-12-12"
+        },
+        "source": "ashby-live",
+        "boards": [
+          "openai",
+          "ramp",
+          "notion",
+          "perplexity",
+          "ashby",
+          "cohere",
+          "replit",
+          "posthog"
+        ],
+        "matched": 18,
+        "added": 12,
+        "issues": [],
+        "choice": "model"
+      }
+    ],
+    "as_of": "2026-12-12"
+  }
+}

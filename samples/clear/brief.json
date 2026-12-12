@@ -143,6 +143,10 @@
         "count": 3
       },
       {
+        "name": "designing",
+        "count": 2
+      },
+      {
         "name": "LLMs",
         "count": 2
       },
@@ -151,11 +155,7 @@
         "count": 2
       },
       {
-        "name": "Agent frameworks",
-        "count": 1
-      },
-      {
-        "name": "agent harnesses",
+        "name": "Access Management",
         "count": 1
       }
     ]
@@ -169,12 +169,12 @@
       "location": "Mountain View, California, United States; San Francisco, California, United States",
       "skill_evidence": [
         {
-          "skill": "full-stack internal applications",
-          "quote": "Build and operate full-stack internal applications"
+          "skill": "building MCP",
+          "quote": "Experience building MCP or tool interfaces, agent runtimes,"
         },
         {
-          "skill": "MCP or tool interfaces",
-          "quote": "Experience building MCP or tool interfaces"
+          "skill": "designing",
+          "quote": "Experience designing, shipping, and operating applications and services"
         },
         {
           "skill": "OAuth",
@@ -198,7 +198,7 @@
         },
         {
           "skill": "workflow orchestration",
-          "quote": "Experience with workflow orchestration"
+          "quote": "Experience with workflow orchestration, observability, or resilient integration"
         }
       ],
       "published_at": "2026-12-11",
@@ -217,16 +217,20 @@
       "location": "San Francisco, California, United States",
       "skill_evidence": [
         {
-          "skill": "agent harnesses",
-          "quote": "Designing frontier agent harnesses"
+          "skill": "AI systems stack",
+          "quote": "Strong foundational familiarity with the AI systems stack."
         },
         {
-          "skill": "AI systems stack",
-          "quote": "Strong foundational familiarity with the AI systems stack"
+          "skill": "implement secure-by-design agentic capabilities",
+          "quote": "and other methods to implement secure-by-design agentic capabilities"
         },
         {
           "skill": "Python",
           "quote": "Proficiency in Python (bonus points for TypeScript, Go,"
+        },
+        {
+          "skill": "reinforcement learning",
+          "quote": "Model training and reinforcement learning"
         },
         {
           "skill": "Rust",
@@ -257,8 +261,20 @@
       "location": "San Francisco, California, United States; Washington D.C., District of Columbia, United States",
       "skill_evidence": [
         {
-          "skill": "high-tech litigation",
-          "quote": "high-tech litigation matters in U.S. federal court"
+          "skill": "AI technology",
+          "quote": "command of AI technology, Perplexity's own systems, and"
+        },
+        {
+          "skill": "Build automated platforms",
+          "quote": "Build automated platforms for harvesting, prioritizing, and patenting"
+        },
+        {
+          "skill": "frontier intelligence tools",
+          "quote": "Fluency with frontier intelligence tools (such as Perplexity"
+        },
+        {
+          "skill": "high-stakes policy",
+          "quote": "to research high-stakes policy and regulatory issues pertaining"
         }
       ],
       "published_at": "2026-12-11",
@@ -277,6 +293,10 @@
       "location": "San Francisco, California, United States",
       "skill_evidence": [
         {
+          "skill": "async Rust",
+          "quote": "with Tokio, async Rust, Linux performance tooling, eBPF,"
+        },
+        {
           "skill": "Distributed systems",
           "quote": "and optimizing high-throughput, low-latency distributed systems in production."
         },
@@ -293,8 +313,16 @@
           "quote": "async Rust, Linux performance tooling, eBPF, or flame"
         },
         {
-          "skill": "performance profiling",
+          "skill": "low-latency distributed systems",
+          "quote": "and optimizing high-throughput, low-latency distributed systems in production."
+        },
+        {
+          "skill": "memory management",
           "quote": "asynchronous programming, concurrency, memory management, and performance profiling."
+        },
+        {
+          "skill": "optimizing high-performance HTTP servers",
+          "quote": "building or optimizing high-performance HTTP servers, API gateways,"
         },
         {
           "skill": "Rust",
@@ -303,6 +331,10 @@
         {
           "skill": "System design",
           "quote": "and the performance implications of distributed-system design decisions."
+        },
+        {
+          "skill": "systems fundamentals",
+          "quote": "understanding of systems fundamentals, including networking, operating systems,"
         },
         {
           "skill": "Tokio",
@@ -325,12 +357,16 @@
       "location": "San Francisco, California, United States",
       "skill_evidence": [
         {
-          "skill": "Agent frameworks",
+          "skill": "agent frameworks",
           "quote": "Experience with agent frameworks, tool-calling architectures, or sandboxed"
         },
         {
           "skill": "AWS",
           "quote": "running production backend services on AWS or equivalent"
+        },
+        {
+          "skill": "building backend",
+          "quote": "software engineering experience building backend or distributed systems."
         },
         {
           "skill": "Distributed systems",
@@ -346,7 +382,7 @@
         },
         {
           "skill": "realtime audio",
-          "quote": "Experience with realtime audio"
+          "quote": "Experience with realtime audio, streaming, or WebRTC/WebSockets"
         },
         {
           "skill": "Rust",
@@ -381,12 +417,16 @@
       "location": "San Francisco, California, United States; New York, New York, United States",
       "skill_evidence": [
         {
-          "skill": "AWS",
-          "quote": "posture of our AWS accounts and cloud infrastructure."
+          "skill": "Access Management",
+          "quote": "deploy robust Identity and Access Management (IAM) solutions."
         },
         {
-          "skill": "AWS security",
-          "quote": "AWS security best practices"
+          "skill": "applying AI tooling",
+          "quote": "Experience applying AI tooling to defensive security workflows."
+        },
+        {
+          "skill": "AWS",
+          "quote": "posture of our AWS accounts and cloud infrastructure."
         },
         {
           "skill": "Backend/infrastructure development",
@@ -407,10 +447,6 @@
         {
           "skill": "Working in production",
           "quote": "Working in production: you can debug systems in"
-        },
-        {
-          "skill": "zero trust",
-          "quote": "zero trust architectures"
         }
       ],
       "published_at": "2026-12-07",
@@ -424,16 +460,12 @@
       "location": "San Francisco, California, United States",
       "skill_evidence": [
         {
-          "skill": "De-identification",
-          "quote": "Build de-identification and access controls"
-        },
-        {
           "skill": "Distributed systems",
           "quote": "and operated distributed systems that transform or move"
         },
         {
-          "skill": "Spark pipelines",
-          "quote": "Build and operate large-scale Spark pipelines"
+          "skill": "operate large-scale Spark pipelines",
+          "quote": "Build and operate large-scale Spark pipelines that turn"
         }
       ],
       "published_at": "2026-12-04",
@@ -452,10 +484,6 @@
       "location": "San Francisco, California, United States; New York City, United States",
       "skill_evidence": [
         {
-          "skill": "AI-powered applications",
-          "quote": "build data-intensive, AI-powered applications"
-        },
-        {
           "skill": "Data pipelines",
           "quote": "and operating large-scale data pipelines or search/retrieval systems"
         },
@@ -468,16 +496,24 @@
           "quote": "like Spark, Kafka, Flink, data warehouses, and SQL"
         },
         {
-          "skill": "High-severity safety",
-          "quote": "high-severity safety work"
-        },
-        {
           "skill": "Kafka",
           "quote": "like Spark, Kafka, Flink, data warehouses, and SQL"
         },
         {
+          "skill": "operating large-scale data pipelines",
+          "quote": "building and operating large-scale data pipelines or search/retrieval"
+        },
+        {
           "skill": "Python",
           "quote": "proficient in Python and/or TypeScript, and familiar with"
+        },
+        {
+          "skill": "reliable tooling",
+          "quote": "deliver well-crafted, reliable tooling for high-severity safety work."
+        },
+        {
+          "skill": "search/retrieval systems",
+          "quote": "and operating large-scale data pipelines or search/retrieval systems"
         },
         {
           "skill": "Spark",
@@ -512,6 +548,10 @@
           "quote": "LLM inference, AWS, or Google Cloud is valuable,"
         },
         {
+          "skill": "designing",
+          "quote": "deep experience designing, building, and debugging distributed systems,"
+        },
+        {
           "skill": "Distributed systems",
           "quote": "and debugging distributed systems, including reasoning about correctness,"
         },
@@ -524,12 +564,20 @@
           "quote": "model inference, GPU infrastructure, AWS, or Google Cloud—or"
         },
         {
+          "skill": "Large-scale infrastructure",
+          "quote": "Large-scale infrastructure experience is essential."
+        },
+        {
           "skill": "LLM inference",
           "quote": "experience with LLM inference, AWS, or Google Cloud"
         },
         {
           "skill": "Model inference",
           "quote": "experience with model inference, GPU infrastructure, AWS, or"
+        },
+        {
+          "skill": "optimizing",
+          "quote": "Experience developing, optimizing, or operating workloads on AWS"
         },
         {
           "skill": "Trainiums",
@@ -560,12 +608,24 @@
           "quote": "GDPR and CCPA/CPRA, and the ability to turn"
         },
         {
+          "skill": "data discovery",
+          "quote": "Develop data discovery, classification, and lineage that keep"
+        },
+        {
+          "skill": "delivering core privacy systems end",
+          "quote": "Experience delivering core privacy systems end to end,"
+        },
+        {
           "skill": "GDPR",
           "quote": "knowledge of GDPR and CCPA/CPRA, and the ability"
         },
         {
           "skill": "Go",
           "quote": "in Python, Go, TypeScript, or a comparable language,"
+        },
+        {
+          "skill": "privacy-enhancing technologies",
+          "quote": "Experience with privacy-enhancing technologies such as pseudonymization, tokenization,"
         },
         {
           "skill": "Python",
@@ -595,6 +655,22 @@
       "url": "https://jobs.ashbyhq.com/notion/17338911-9313-4146-90f5-abd9fa5a17b0",
       "location": "San Francisco, California, United States; New York, New York, United States",
       "skill_evidence": [
+        {
+          "skill": "AI-powered systems",
+          "quote": "Build scalable, AI-powered systems to detect, investigate, and"
+        },
+        {
+          "skill": "applying data science",
+          "quote": "Experience applying data science or statistical analysis to"
+        },
+        {
+          "skill": "Data analysis",
+          "quote": "hands-on investigation, data analysis, and software engineering to"
+        },
+        {
+          "skill": "detecting",
+          "quote": "hands-on experience detecting, investigating, and mitigating fraud, abuse,"
+        },
         {
           "skill": "LLMs",
           "quote": "using AI (LLMs and/or classical ML) to solve"
@@ -633,10 +709,6 @@
         {
           "skill": "Compilers",
           "quote": "Solve scheduling, compilation, and resource-allocation problems to get"
-        },
-        {
-          "skill": "Correctness checks",
-          "quote": "own the architecture connecting correctness checks, performance measurements"
         },
         {
           "skill": "Distributed systems",
@@ -697,7 +769,7 @@
     },
     "postings_analyzed": 12,
     "assumptions": [
-      "Some model observations were malformed. Valid observations from the retry were retained.",
+      "The model returned 48 schema-valid skill selections. Source checks verified 48 distinct selections across 12 of 12 analyzed postings.",
       "Volume covers the configured public job boards and search window.",
       "Publication dates reflect the source's latest publication and can include reposts.",
       "Annualization uses 2,080 hours, 260 work days, 52 weeks, and 12 months. Percentiles use one range midpoint per posting.",

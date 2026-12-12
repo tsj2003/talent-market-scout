@@ -1,0 +1,668 @@
+{
+  "application_commit": "7633e2c",
+  "paired_comparison_commit": "f575b1f",
+  "original_baseline_commit": "f7a66c1",
+  "model": {
+    "tag": "qwen3:4b",
+    "ollama_model_id": "359d7dd4bcda",
+    "temperature": 0,
+    "context_tokens": 4096,
+    "analysis_max_generated_tokens": 600
+  },
+  "original_routes_and_workflow": {
+    "baseline": [
+      5,
+      3
+    ],
+    "release": [
+      7,
+      4
+    ],
+    "denominators": [
+      7,
+      4
+    ]
+  },
+  "additional_intakes": {
+    "first_passed": 5,
+    "regression_replay_passed": 6,
+    "total": 6
+  },
+  "contract_probes": {
+    "brief_schema": {
+      "valid_sample": "accepted",
+      "extra_field": "rejected",
+      "invalid_confidence": "rejected",
+      "nonexistent_citation": "rejected",
+      "descending_pay_quartiles": "rejected",
+      "source_count_exceeds_evidence": "rejected"
+    },
+    "exporter": {
+      "result": "completed",
+      "status_gets": 2
+    }
+  },
+  "title_retrieval": {
+    "Product Designer": {
+      "labelled_candidates": 24,
+      "true_positive": 9,
+      "false_positive": 0,
+      "false_negative": 0,
+      "same_ids_on_full_graph": true,
+      "observed_ids": [
+        "ashby:openai:2ee19240-419a-479a-a00e-72436ae2b27a",
+        "ashby:openai:3874db80-f3ec-4dd1-8d56-6441e8f7299d",
+        "ashby:openai:3d71df2d-7d19-4ca9-97c4-b361c8a362f9",
+        "ashby:openai:4885f56d-9f59-4c40-81d8-c33a167cb26c",
+        "ashby:openai:8e754a28-926e-40f9-b33d-6e2b838ef5dd",
+        "ashby:openai:919b3666-14c2-4c70-b28c-7a49fedc418e",
+        "ashby:perplexity:1354f2e8-56c8-4a66-81f8-eb5d5b944506",
+        "ashby:perplexity:14a45e74-9cde-4622-8172-1b6968810802",
+        "ashby:ramp:baa94095-c976-46d0-8d18-25a951950714"
+      ]
+    },
+    "Machine Learning Engineer": {
+      "labelled_candidates": 4,
+      "true_positive": 2,
+      "false_positive": 0,
+      "false_negative": 0,
+      "same_ids_on_full_graph": true,
+      "observed_ids": [
+        "ashby:openai:80f9f564-d789-47bc-91c3-3babf5a1a33d",
+        "ashby:openai:a01fc9ed-de08-4326-9206-4ee3f08000dc"
+      ]
+    },
+    "ML Engineer": {
+      "labelled_candidates": 4,
+      "true_positive": 2,
+      "false_positive": 0,
+      "false_negative": 0,
+      "same_ids_on_full_graph": true,
+      "observed_ids": [
+        "ashby:openai:80f9f564-d789-47bc-91c3-3babf5a1a33d",
+        "ashby:openai:a01fc9ed-de08-4326-9206-4ee3f08000dc"
+      ]
+    }
+  },
+  "original_nyc_fixed_cohort": {
+    "requested_market": "New York City",
+    "postings": 12,
+    "observations": 9,
+    "annual_usd_p25_median_p75": [
+      305000.0,
+      312500.0,
+      355500.0
+    ],
+    "comparable_sources": [
+      {
+        "id": "ashby:ramp:be75224c-854c-4a55-9da5-62ca2dcc09df",
+        "url": "https://jobs.ashbyhq.com/ramp/be75224c-854c-4a55-9da5-62ca2dcc09df",
+        "currency": "USD",
+        "minimum": 204000.0,
+        "maximum": 280000.0,
+        "tier": "Nationwide"
+      },
+      {
+        "id": "ashby:openai:d7dfc19d-e508-4522-91fa-e31c3b612a47",
+        "url": "https://jobs.ashbyhq.com/openai/d7dfc19d-e508-4522-91fa-e31c3b612a47",
+        "currency": "USD",
+        "minimum": 266000.0,
+        "maximum": 445000.0
+      },
+      {
+        "id": "ashby:perplexity:b36dddf5-83e6-465a-8009-01c32e284c44",
+        "url": "https://jobs.ashbyhq.com/Perplexity/b36dddf5-83e6-465a-8009-01c32e284c44",
+        "currency": "USD",
+        "minimum": 220000.0,
+        "maximum": 405000.0
+      },
+      {
+        "id": "ashby:openai:3b34eb10-25b0-4a97-bd6d-05fc90ad4981",
+        "url": "https://jobs.ashbyhq.com/openai/3b34eb10-25b0-4a97-bd6d-05fc90ad4981",
+        "currency": "USD",
+        "minimum": 347000.0,
+        "maximum": 385000.0
+      },
+      {
+        "id": "ashby:perplexity:9e738c21-f2ab-49d7-b545-b519bb2cf8ae",
+        "url": "https://jobs.ashbyhq.com/Perplexity/9e738c21-f2ab-49d7-b545-b519bb2cf8ae",
+        "currency": "USD",
+        "minimum": 220000.0,
+        "maximum": 405000.0
+      },
+      {
+        "id": "ashby:openai:60f8bcbc-3ca5-42f4-a73b-e864a6340a16",
+        "url": "https://jobs.ashbyhq.com/openai/60f8bcbc-3ca5-42f4-a73b-e864a6340a16",
+        "currency": "USD",
+        "minimum": 347000.0,
+        "maximum": 385000.0
+      },
+      {
+        "id": "ashby:ramp:3cfbf693-58e3-423f-87a8-a93dbd0839b0",
+        "url": "https://jobs.ashbyhq.com/ramp/3cfbf693-58e3-423f-87a8-a93dbd0839b0",
+        "currency": "USD",
+        "minimum": 204000.0,
+        "maximum": 330000.0
+      },
+      {
+        "id": "ashby:cohere:c4192057-43fa-45c9-a40e-6f29131bf11d",
+        "url": "https://jobs.ashbyhq.com/cohere/c4192057-43fa-45c9-a40e-6f29131bf11d",
+        "currency": "USD",
+        "minimum": 275000.0,
+        "maximum": 335000.0,
+        "tier": "USA - California, New York and Washington"
+      },
+      {
+        "id": "ashby:perplexity:b23d83e3-add8-48ea-b16e-65a956d1192c",
+        "url": "https://jobs.ashbyhq.com/Perplexity/b23d83e3-add8-48ea-b16e-65a956d1192c",
+        "currency": "USD",
+        "minimum": 220000.0,
+        "maximum": 405000.0
+      }
+    ],
+    "reference_p25_median_p75": [
+      305000.0,
+      312500.0,
+      355500.0
+    ],
+    "baseline_p25_median_p75": [
+      290000.0,
+      312500.0,
+      355500.0
+    ],
+    "matches_reference": true
+  },
+  "original_technical_panels": {
+    "capture": "18fffdd4e2e41c2e2a51b206ed616db10019afa3e85f6757fc91104c124f7b94",
+    "model": "qwen3:4b",
+    "comparison": {
+      "original": {
+        "labels": 8,
+        "old_selected_hits": 1,
+        "new_selected_hits": 8,
+        "old_raw_quotes_in_range": 3,
+        "old_raw_mentions": 7,
+        "model_attempts": 1,
+        "parseable_model_replies": 1,
+        "raw_option_selections": 12,
+        "in_range_on_the_selected_posting": 12,
+        "retained_model_mentions": 12,
+        "retained_model_quotes_in_range": 12,
+        "postings": [
+          {
+            "id": "ashby:openai:e9cf36bb-7663-4dd7-a3a4-f18628bb4703",
+            "selected": [
+              true,
+              true
+            ],
+            "found": [
+              "compilers",
+              "compute scheduling",
+              "distributed systems",
+              "gpus",
+              "ml systems",
+              "numerical correctness",
+              "solve scheduling"
+            ]
+          },
+          {
+            "id": "ashby:openai:d7dfc19d-e508-4522-91fa-e31c3b612a47",
+            "selected": [
+              true,
+              true
+            ],
+            "found": [
+              "data ingestion",
+              "data pipelines",
+              "data warehouses",
+              "flink",
+              "kafka",
+              "operating large-scale data pipelines",
+              "python",
+              "search/retrieval systems",
+              "spark",
+              "sql",
+              "typescript"
+            ]
+          },
+          {
+            "id": "ashby:openai:5b9d3824-12a3-4574-9d85-932b690ad43f",
+            "selected": [
+              true,
+              true
+            ],
+            "found": [
+              "build internal applications",
+              "integrable systems",
+              "oauth",
+              "python"
+            ]
+          },
+          {
+            "id": "ashby:notion:6cc63b00-3a79-4f34-ae85-7b7283ecbf1d",
+            "selected": [
+              true,
+              true
+            ],
+            "found": [
+              "access management",
+              "aws",
+              "create secure frameworks",
+              "iam",
+              "incident response"
+            ]
+          }
+        ],
+        "model_notes": [
+          "The model returned 12 schema-valid skill selections. Source checks verified 12 distinct selections across 4 of 4 analyzed postings."
+        ]
+      },
+      "additional": {
+        "labels": 8,
+        "old_selected_hits": 1,
+        "new_selected_hits": 4,
+        "old_raw_quotes_in_range": 1,
+        "old_raw_mentions": 6,
+        "model_attempts": 1,
+        "parseable_model_replies": 1,
+        "raw_option_selections": 11,
+        "in_range_on_the_selected_posting": 11,
+        "retained_model_mentions": 11,
+        "retained_model_quotes_in_range": 11,
+        "postings": [
+          {
+            "id": "ashby:ramp:baa94095-c976-46d0-8d18-25a951950714",
+            "selected": [
+              false,
+              false
+            ],
+            "found": [
+              "design systems",
+              "lead a team toward it",
+              "opinions about typography"
+            ]
+          },
+          {
+            "id": "ashby:openai:fc5bbc77-a30c-4e7a-9acc-8a2e748545b4",
+            "selected": [
+              true,
+              true
+            ],
+            "found": [
+              "data pipelines",
+              "distributed processing technologies",
+              "fault-tolerant systems",
+              "java",
+              "key product metrics",
+              "python"
+            ]
+          },
+          {
+            "id": "ashby:ramp:a13ae586-f4cb-4385-8822-c42b9b54ed74",
+            "selected": [
+              false,
+              true
+            ],
+            "found": [
+              "react",
+              "typescript"
+            ]
+          },
+          {
+            "id": "ashby:notion:06e1d3a8-2706-4ed9-9fe6-8b69607de18e",
+            "selected": [
+              true,
+              false
+            ],
+            "found": [
+              "incident response"
+            ]
+          }
+        ],
+        "model_notes": [
+          "The model returned 11 schema-valid skill selections. Source checks verified 11 distinct selections across 4 of 4 analyzed postings."
+        ]
+      }
+    }
+  },
+  "independent_occupational_panels": {
+    "evaluated_utc": "2026-12-12T19:45:53.102606+00:00",
+    "method": "Same frozen labels and human adjudication rules on baseline and integer-option candidate. Source hashes, individual descriptions, all emitted evidence quotes, panel selections, raw ID bounds and final top-ten frequencies independently checked. The four panels are small, selected non-random across role/title strata, and have different numbers of labels per posting. One newest six-label panel stayed unseen before code freeze; other three are known remeasurements. An ambiguous skill is noted in remarks where a broader interpretation could change a hit. Strict precision asks whether a label communicates a concrete supported role skill; literal snippets alone do not qualify. Results are descriptive only.",
+    "baseline": {
+      "hit": 15,
+      "labels": 40,
+      "supported": 63,
+      "emitted": 69
+    },
+    "candidate": {
+      "hit": 20,
+      "labels": 40,
+      "supported": 95,
+      "emitted": 104,
+      "in_range": 59,
+      "out_of_range": 0,
+      "duplicate_ids": 0,
+      "retained_model_mentions": 59,
+      "concretely_supported_model_mentions": 54,
+      "posts_with_verified_model_selections": 13,
+      "schema_repair_calls": 0,
+      "analysis_calls": 4
+    },
+    "panels": {
+      "last": {
+        "manifest_sha256": "8052e56566323d6feb6d86c856646ad020f4011cba459721b52bd5603ccfec27",
+        "output_sha256": "f5b1c497e0a17e64eb3f6a136551cefd94641f2be6bbeb476b6005758a828cc1",
+        "baseline_adjudication_sha256": "2677ae7bc290bc43690cbc2deb8b6a95c463478bb6860e899504ac568ca69860",
+        "baseline": {
+          "hit": 1,
+          "labels": 6,
+          "supported": 15,
+          "emitted": 17
+        },
+        "metrics": {
+          "hit": 1,
+          "labels": 6,
+          "supported": 21,
+          "emitted": 26,
+          "in_range": 15,
+          "out_of_range": 0,
+          "duplicate_ids": 0,
+          "retained_model_mentions": 15,
+          "concretely_supported_model_mentions": 11,
+          "posts_with_verified_model_selections": 3,
+          "schema_repair_calls": 0,
+          "analysis_calls": 1
+        },
+        "ranking_recomputed": true,
+        "quotes_all_exact_and_bounded": true,
+        "rows": [
+          {
+            "id": "ashby:openai:b46ffd99-f9f2-440c-ac13-448eb7911ad6",
+            "title": "Applied AI Architect, Cyber",
+            "labels_hit": {},
+            "labels_missing": [
+              "AI workflow or solution architecture",
+              "Customer pilot scoping and evaluation"
+            ],
+            "concretely_supported": 9,
+            "emitted": 10,
+            "unsupported_or_vague": {
+              "Have evidence-first security judgment": "General judgment; the label omits the observable act of validating findings. A lenient interpretation would count domain-specific judgment."
+            }
+          },
+          {
+            "id": "ashby:ashby:ab716e84-25c6-4031-a958-30979dfcbb57",
+            "title": "Technical Support Engineer - APAC",
+            "labels_hit": {},
+            "labels_missing": [
+              "Troubleshooting and root-cause investigation",
+              "Integration or data migration support"
+            ],
+            "concretely_supported": 5,
+            "emitted": 7,
+            "unsupported_or_vague": {
+              "improve the systems around it": "The fragment has no identifiable object or method.",
+              "testing": "This exact quote describes the neighboring Support Specialist role; the requested role is Support Engineer."
+            }
+          },
+          {
+            "id": "ashby:notion:e9827815-0e9a-489f-a121-41ae83f54f77",
+            "title": "Head of Sales Recruiting, AMER",
+            "labels_hit": {
+              "Headcount forecasting or recruiting capacity planning": "Forecasting"
+            },
+            "labels_missing": [
+              "Recruiting team leadership"
+            ],
+            "concretely_supported": 7,
+            "emitted": 9,
+            "unsupported_or_vague": {
+              "growing": "Standalone verb omits what the person grows.",
+              "providing clear direction": "Generic direction without whom or what in the label. The quote lists coaching and development; a lenient interpretation could count it as supervision."
+            }
+          }
+        ],
+        "remarks": "A neighboring role contributes a false qualification. The menu offered the recruiting model Employer branding and Forecasting; the model chose growing. The deterministic vocabulary still reported Forecasting. The broad security architecture label is treated exactly as at baseline."
+      },
+      "sealed": {
+        "manifest_sha256": "5ca5a39a1da4a5dd5a098858c6480fdf0114ea3f4d4337768a9f468483d50abe",
+        "output_sha256": "4ae94aeeb9d09fb7b762f5c1459fef184696301b3978d3cd39c9df105e9d33b6",
+        "baseline_adjudication_sha256": "e86aaadf5a19bd284d98cc4216923ecabc78d2cdb19485e00ca0e39f32bb1f2a",
+        "baseline": {
+          "hit": 6,
+          "labels": 12,
+          "supported": 24,
+          "emitted": 26
+        },
+        "metrics": {
+          "hit": 9,
+          "labels": 12,
+          "supported": 36,
+          "emitted": 39,
+          "in_range": 20,
+          "out_of_range": 0,
+          "duplicate_ids": 0,
+          "retained_model_mentions": 20,
+          "concretely_supported_model_mentions": 19,
+          "posts_with_verified_model_selections": 4,
+          "schema_repair_calls": 0,
+          "analysis_calls": 1
+        },
+        "ranking_recomputed": true,
+        "quotes_all_exact_and_bounded": true,
+        "rows": [
+          {
+            "id": "ashby:perplexity:15829848-2f10-4130-9409-415bafe0a028",
+            "title": "Enterprise Account Executive, Legal",
+            "labels_hit": {
+              "Full-cycle enterprise SaaS selling": "Lead the full sales cycle",
+              "Sales CRM use": "Salesforce"
+            },
+            "labels_missing": [
+              "Outbound prospecting"
+            ],
+            "concretely_supported": 5,
+            "emitted": 5,
+            "unsupported_or_vague": {}
+          },
+          {
+            "id": "ashby:cohere:192ca4e9-bab0-4dc3-bee0-672797ba78d4",
+            "title": "Sr. Counsel, Public Sector Contracting",
+            "labels_hit": {
+              "Public-sector contract negotiation": "negotiating contracts",
+              "Public procurement regulatory requirements": "procurement guidelines",
+              "Monitoring and advising on legislative/regulatory developments": "Monitor federal legislative"
+            },
+            "labels_missing": [],
+            "concretely_supported": 5,
+            "emitted": 6,
+            "unsupported_or_vague": {
+              "Certifications": "Generic credentials without an identified qualification. The clipped monitoring phrase still names the monitoring action and federal legislative subject, and its quote supplies regulatory developments."
+            }
+          },
+          {
+            "id": "ashby:openai:a80e213f-c592-4337-a410-e5bf94f4e40d",
+            "title": "Network Engineer",
+            "labels_hit": {
+              "Network troubleshooting or incident response": "Incident response"
+            },
+            "labels_missing": [
+              "Enterprise routing or switching",
+              "Network automation or infrastructure-as-code"
+            ],
+            "concretely_supported": 5,
+            "emitted": 5,
+            "unsupported_or_vague": {}
+          },
+          {
+            "id": "ashby:ramp:6310f1b3-1ae2-476c-b4ce-affe530ede26",
+            "title": "Senior Business Systems Engineer, Quote-to-Cash",
+            "labels_hit": {
+              "Salesforce platform engineering": "Apex",
+              "API integration architecture or patterns": "Asynchronous integration patterns",
+              "Quote-to-Cash commercial workflows": "Quote-to-Cash domains"
+            },
+            "labels_missing": [],
+            "concretely_supported": 21,
+            "emitted": 23,
+            "unsupported_or_vague": {
+              "Synchronous": "Standalone adjective with no activity.",
+              "broader GTM stack beyond Salesforce": "Names an unspecified set of other tools without communicating a concrete skill in the name or eight-word quote."
+            }
+          }
+        ],
+        "remarks": "CI/CD and Salesforce are supported co-leaders, two posts each. Certifications and broader GTM stack beyond Salesforce enter the top ten on one-count ties."
+      },
+      "mixed": {
+        "manifest_sha256": "68d0b5774ccf09838246d78cf41f4a72f023a04d32b241b2678a438e8b288079",
+        "output_sha256": "77943464c865a9082471d372e59ad105729d43ad451d53665f395661cb25c9b8",
+        "baseline_adjudication_sha256": "6d95952b6e12e677b6f4d775fc457c61d4734052a5264e9d83313b9a8f4b5137",
+        "baseline": {
+          "hit": 7,
+          "labels": 16,
+          "supported": 14,
+          "emitted": 15
+        },
+        "metrics": {
+          "hit": 7,
+          "labels": 16,
+          "supported": 22,
+          "emitted": 22,
+          "in_range": 16,
+          "out_of_range": 0,
+          "duplicate_ids": 0,
+          "retained_model_mentions": 16,
+          "concretely_supported_model_mentions": 16,
+          "posts_with_verified_model_selections": 4,
+          "schema_repair_calls": 0,
+          "analysis_calls": 1
+        },
+        "ranking_recomputed": true,
+        "quotes_all_exact_and_bounded": true,
+        "rows": [
+          {
+            "id": "ashby:openai:8842f4d5-dabb-4b15-a339-36ab13a6db11",
+            "title": "Enablement Lead",
+            "labels_hit": {
+              "Training delivery and facilitation": "customer training"
+            },
+            "labels_missing": [
+              "Instructional design",
+              "Develop and troubleshoot API or developer-tool examples",
+              "Technical communication"
+            ],
+            "concretely_supported": 3,
+            "emitted": 3,
+            "unsupported_or_vague": {}
+          },
+          {
+            "id": "ashby:cohere:789f7d5f-d829-45b6-a1ed-b9cff0c92389",
+            "title": "Direct Strategic Sourcing Lead",
+            "labels_hit": {
+              "Technology licensing and contract negotiation": "technology licensing"
+            },
+            "labels_missing": [
+              "Strategic sourcing and category strategy",
+              "Spend or total cost analysis",
+              "Sourcing or managing contingent engineering labor"
+            ],
+            "concretely_supported": 5,
+            "emitted": 5,
+            "unsupported_or_vague": {}
+          },
+          {
+            "id": "ashby:notion:0737c717-1882-421e-88dc-100c74a1a54a",
+            "title": "Business Development Representative, France",
+            "labels_hit": {
+              "Outbound prospecting": "cold prospecting",
+              "Salesforce or comparable GTM tooling": "Salesforce"
+            },
+            "labels_missing": [
+              "Lead qualification",
+              "French fluency"
+            ],
+            "concretely_supported": 5,
+            "emitted": 5,
+            "unsupported_or_vague": {}
+          },
+          {
+            "id": "ashby:ramp:b87e898f-8d8b-447d-b3d5-9073ccf7d109",
+            "title": "Risk Strategy Intern",
+            "labels_hit": {
+              "SQL": "SQL",
+              "Applied AI or LLMs": "LLMs",
+              "Data analysis and interpretation": "Data analysis"
+            },
+            "labels_missing": [
+              "Risk-policy design or optimization"
+            ],
+            "concretely_supported": 9,
+            "emitted": 9,
+            "unsupported_or_vague": {}
+          }
+        ],
+        "remarks": "The technology licensing skill cites licensing or OEM deals, accepted as a specific licensing-contract competency. Sourcing compute alone does not show category strategy. Training delivery gains one label; no skill name asserts instructional design. All rankings tie at one. Involving data analysis is redundant with Data analysis and data analysis tools; three customer-training expressions represent one competency and earn one coverage hit."
+      },
+      "confirmatory": {
+        "manifest_sha256": "3e3b8b97499980601c0e1400edb8a4db88f53d55e67625375c8844507c8d5271",
+        "output_sha256": "c4f7ab8ced59c645140f4cf67667f3cfe8a13bd7c0bf5213641b090867ebc3f9",
+        "baseline_adjudication_sha256": "a6c4c7647ca8c262553393ad4be17548bae60d7548e691eca70621c57365f0a8",
+        "baseline": {
+          "hit": 1,
+          "labels": 6,
+          "supported": 10,
+          "emitted": 11
+        },
+        "metrics": {
+          "hit": 3,
+          "labels": 6,
+          "supported": 16,
+          "emitted": 17,
+          "in_range": 8,
+          "out_of_range": 0,
+          "duplicate_ids": 0,
+          "retained_model_mentions": 8,
+          "concretely_supported_model_mentions": 8,
+          "posts_with_verified_model_selections": 2,
+          "schema_repair_calls": 0,
+          "analysis_calls": 1
+        },
+        "ranking_recomputed": true,
+        "quotes_all_exact_and_bounded": true,
+        "rows": [
+          {
+            "id": "ashby:ashby:43417a55-d261-4351-9841-7d15551a91b9",
+            "title": "Community Lead & Talent Acquisition Advisor - AMER",
+            "labels_hit": {
+              "Community event programming or facilitation": "Run community events",
+              "Customer education or product training": "lead live sessions"
+            },
+            "labels_missing": [
+              "Talent acquisition processes and tooling"
+            ],
+            "concretely_supported": 3,
+            "emitted": 3,
+            "unsupported_or_vague": {}
+          },
+          {
+            "id": "ashby:perplexity:5c561bd0-c180-4ee1-b079-647f3c20bdc0",
+            "title": "Member of Technical Staff (Applied AI Engineer, Agent Capabilities)",
+            "labels_hit": {
+              "Agent context engineering": "LLM context engineering"
+            },
+            "labels_missing": [
+              "Model or agent evaluation",
+              "Production observability or monitoring"
+            ],
+            "concretely_supported": 13,
+            "emitted": 14,
+            "unsupported_or_vague": {
+              "Long-running": "Standalone modifier omits the task."
+            }
+          }
+        ],
+        "remarks": "Rigorous evaluation is an explicitly present competency but its name and short quote omit model/agent behavior, tasks, metrics or benchmarks required by the frozen label. Counting its context in the longer qualification would add one hit. The evidence sentence naming monitoring for Data analysis does not qualify as emitted monitoring. The three community-event/training expressions produce two distinct label hits."
+      }
+    }
+  }
+}

@@ -49,10 +49,10 @@ Middle 50% of posting midpoints · USD 316,250–385,875 / year
 - TypeScript · 4
 - Rust · 3
 - System design · 3
+- designing · 2
 - LLMs · 2
 - SQL · 2
-- Agent frameworks · 1
-- agent harnesses · 1
+- Access Management · 1
 
 ## Recommendations
 
@@ -70,7 +70,7 @@ Middle 50% of posting midpoints · USD 316,250–385,875 / year
 - Attempt 1 · 21 days · ashby-snapshot · model choice · 18 matched · 12 added
   - Titles · Software Engineer
   - Boards · openai, ramp, notion, perplexity, ashby, cohere, replit, posthog
-- Some model observations were malformed. Valid observations from the retry were retained.
+- The model returned 48 schema-valid skill selections. Source checks verified 48 distinct selections across 12 of 12 analyzed postings.
 - Volume covers the configured public job boards and search window.
 - Publication dates reflect the source's latest publication and can include reposts.
 - Annualization uses 2,080 hours, 260 work days, 52 weeks, and 12 months. Percentiles use one range midpoint per posting.
@@ -106,74 +106,93 @@ Middle 50% of posting midpoints · USD 316,250–385,875 / year
 
 ## Skill evidence
 
-- [1] full-stack internal applications · “Build and operate full-stack internal applications”
-- [1] MCP or tool interfaces · “Experience building MCP or tool interfaces”
+- [1] building MCP · “Experience building MCP or tool interfaces, agent runtimes,”
+- [1] designing · “Experience designing, shipping, and operating applications and services”
 - [1] OAuth · “systems, with OAuth/token handling, scoped permissions, rate limits,”
 - [1] Observability · “with workflow orchestration, observability, or resilient integration patterns.”
 - [1] Python · “employee-facing web interfaces, Python backend services, and APIs”
 - [1] Resilient integration patterns · “with workflow orchestration, observability, or resilient integration patterns.”
 - [1] System design · “Strong system design skills across APIs, queues, persistence,”
-- [1] workflow orchestration · “Experience with workflow orchestration”
-- [2] agent harnesses · “Designing frontier agent harnesses”
-- [2] AI systems stack · “Strong foundational familiarity with the AI systems stack”
+- [1] workflow orchestration · “Experience with workflow orchestration, observability, or resilient integration”
+- [2] AI systems stack · “Strong foundational familiarity with the AI systems stack.”
+- [2] implement secure-by-design agentic capabilities · “and other methods to implement secure-by-design agentic capabilities”
 - [2] Python · “Proficiency in Python (bonus points for TypeScript, Go,”
+- [2] reinforcement learning · “Model training and reinforcement learning”
 - [2] Rust · “Python (bonus points for TypeScript, Go, and/or Rust).”
 - [2] System design · “environments through sound system design and flexible abstractions”
 - [2] TypeScript · “Python (bonus points for TypeScript, Go, and/or Rust).”
-- [3] high-tech litigation · “high-tech litigation matters in U.S. federal court”
+- [3] AI technology · “command of AI technology, Perplexity's own systems, and”
+- [3] Build automated platforms · “Build automated platforms for harvesting, prioritizing, and patenting”
+- [3] frontier intelligence tools · “Fluency with frontier intelligence tools (such as Perplexity”
+- [3] high-stakes policy · “to research high-stakes policy and regulatory issues pertaining”
+- [4] async Rust · “with Tokio, async Rust, Linux performance tooling, eBPF,”
 - [4] Distributed systems · “and optimizing high-throughput, low-latency distributed systems in production.”
 - [4] eBPF · “Rust, Linux performance tooling, eBPF, or flame graphs.”
 - [4] Flame graphs · “Rust, Linux performance tooling, eBPF, or flame graphs.”
 - [4] Linux · “async Rust, Linux performance tooling, eBPF, or flame”
-- [4] performance profiling · “asynchronous programming, concurrency, memory management, and performance profiling.”
+- [4] low-latency distributed systems · “and optimizing high-throughput, low-latency distributed systems in production.”
+- [4] memory management · “asynchronous programming, concurrency, memory management, and performance profiling.”
+- [4] optimizing high-performance HTTP servers · “building or optimizing high-performance HTTP servers, API gateways,”
 - [4] Rust · “production, profile Rust services, and work with the”
 - [4] System design · “and the performance implications of distributed-system design decisions.”
+- [4] systems fundamentals · “understanding of systems fundamentals, including networking, operating systems,”
 - [4] Tokio · “Experience with Tokio, async Rust, Linux performance tooling,”
-- [5] Agent frameworks · “Experience with agent frameworks, tool-calling architectures, or sandboxed”
+- [5] agent frameworks · “Experience with agent frameworks, tool-calling architectures, or sandboxed”
 - [5] AWS · “running production backend services on AWS or equivalent”
+- [5] building backend · “software engineering experience building backend or distributed systems.”
 - [5] Distributed systems · “software engineering experience building backend or distributed systems.”
 - [5] LLMs · “Integrate LLMs and speech models into production features,”
 - [5] Python · “code (we work mostly in Rust and Python)”
-- [5] realtime audio · “Experience with realtime audio”
+- [5] realtime audio · “Experience with realtime audio, streaming, or WebRTC/WebSockets”
 - [5] Rust · “code (we work mostly in Rust and Python)”
 - [5] Streaming · “Experience with realtime audio, streaming, or WebRTC/WebSockets”
 - [5] Tool-calling architectures · “agent frameworks, tool-calling architectures, or sandboxed execution environments.”
 - [5] WebRTC/WebSockets · “Experience with realtime audio, streaming, or WebRTC/WebSockets”
+- [6] Access Management · “deploy robust Identity and Access Management (IAM) solutions.”
+- [6] applying AI tooling · “Experience applying AI tooling to defensive security workflows.”
 - [6] AWS · “posture of our AWS accounts and cloud infrastructure.”
-- [6] AWS security · “AWS security best practices”
 - [6] Backend/infrastructure development · “Backend/infrastructure development: you’ve written and shipped production-grade code,”
 - [6] IAM · “deploy robust Identity and Access Management (IAM) solutions.”
 - [6] Incident response · “help drive) mitigation strategies during security-related incident response.”
 - [6] Security architecture · “Security architecture and expertise: you’ve built and maintained”
 - [6] Working in production · “Working in production: you can debug systems in”
-- [6] zero trust · “zero trust architectures”
-- [7] De-identification · “Build de-identification and access controls”
 - [7] Distributed systems · “and operated distributed systems that transform or move”
-- [7] Spark pipelines · “Build and operate large-scale Spark pipelines”
-- [8] AI-powered applications · “build data-intensive, AI-powered applications”
+- [7] operate large-scale Spark pipelines · “Build and operate large-scale Spark pipelines that turn”
 - [8] Data pipelines · “and operating large-scale data pipelines or search/retrieval systems”
 - [8] Data warehouses · “like Spark, Kafka, Flink, data warehouses, and SQL”
 - [8] Flink · “like Spark, Kafka, Flink, data warehouses, and SQL”
-- [8] High-severity safety · “high-severity safety work”
 - [8] Kafka · “like Spark, Kafka, Flink, data warehouses, and SQL”
+- [8] operating large-scale data pipelines · “building and operating large-scale data pipelines or search/retrieval”
 - [8] Python · “proficient in Python and/or TypeScript, and familiar with”
+- [8] reliable tooling · “deliver well-crafted, reliable tooling for high-severity safety work.”
+- [8] search/retrieval systems · “and operating large-scale data pipelines or search/retrieval systems”
 - [8] Spark · “tools like Spark, Kafka, Flink, data warehouses, and”
 - [8] SQL · “like Spark, Kafka, Flink, data warehouses, and SQL”
 - [8] TypeScript · “Python and/or TypeScript, and familiar with tools like”
 - [9] AWS · “LLM inference, AWS, or Google Cloud is valuable,”
+- [9] designing · “deep experience designing, building, and debugging distributed systems,”
 - [9] Distributed systems · “and debugging distributed systems, including reasoning about correctness,”
 - [9] Google Cloud · “AWS, or Google Cloud is valuable, but not”
 - [9] GPU infrastructure · “model inference, GPU infrastructure, AWS, or Google Cloud—or”
+- [9] Large-scale infrastructure · “Large-scale infrastructure experience is essential.”
 - [9] LLM inference · “experience with LLM inference, AWS, or Google Cloud”
 - [9] Model inference · “experience with model inference, GPU infrastructure, AWS, or”
+- [9] optimizing · “Experience developing, optimizing, or operating workloads on AWS”
 - [9] Trainiums · “experience with Trainiums and TPUs is also valuable,”
 - [10] AWS · “cloud data warehouses, and event pipelines (AWS preferred).”
 - [10] CCPA/CPRA · “GDPR and CCPA/CPRA, and the ability to turn”
+- [10] data discovery · “Develop data discovery, classification, and lineage that keep”
+- [10] delivering core privacy systems end · “Experience delivering core privacy systems end to end,”
 - [10] GDPR · “knowledge of GDPR and CCPA/CPRA, and the ability”
 - [10] Go · “in Python, Go, TypeScript, or a comparable language,”
+- [10] privacy-enhancing technologies · “Experience with privacy-enhancing technologies such as pseudonymization, tokenization,”
 - [10] Python · “Proficiency in Python, Go, TypeScript, or a comparable”
 - [10] SQL · “or a comparable language, and fluency in SQL.”
 - [10] TypeScript · “Python, Go, TypeScript, or a comparable language, and”
+- [11] AI-powered systems · “Build scalable, AI-powered systems to detect, investigate, and”
+- [11] applying data science · “Experience applying data science or statistical analysis to”
+- [11] Data analysis · “hands-on investigation, data analysis, and software engineering to”
+- [11] detecting · “hands-on experience detecting, investigating, and mitigating fraud, abuse,”
 - [11] LLMs · “using AI (LLMs and/or classical ML) to solve”
 - [11] Node.js · “technology stack: React, TypeScript, Node.js, Postgres, Dynamo, Memcached.”
 - [11] PostgreSQL · “technology stack: React, TypeScript, Node.js, Postgres, Dynamo, Memcached.”
@@ -181,7 +200,6 @@ Middle 50% of posting midpoints · USD 316,250–385,875 / year
 - [11] Statistical analysis · “science or statistical analysis to large datasets to”
 - [11] TypeScript · “technology stack: React, TypeScript, Node.js, Postgres, Dynamo, Memcached.”
 - [12] Compilers · “Solve scheduling, compilation, and resource-allocation problems to get”
-- [12] Correctness checks · “own the architecture connecting correctness checks, performance measurements”
 - [12] Distributed systems · “owned complex distributed systems that people rely on.”
 - [12] GPUs · “Experience with GPUs, ML systems, compilers, numerical correctness,”
 - [12] ML systems · “with GPUs, ML systems, compilers, numerical correctness, or”

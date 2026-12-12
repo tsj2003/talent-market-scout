@@ -4,7 +4,7 @@
 
 A hiring reviewer needs to know which postings support a recommendation. LangGraph keeps the request, clarification history, search plan, attempts, retained postings and skill observations in a typed `StateGraph`. One conditional edge decides whether to ask for clarification. Another can widen the approved search up to twice if it falls short of the target. Qwen chooses a permitted search through the bound `search_jobs` tool. Recording each query and match count explains how the sample was selected. [Graph and state fields](ARCHITECTURE.md)
 
-LangGraph’s `Send` dispatches batches of up to six postings to three workers. Each counted skill has a short quote from the posting. Each comparable salary contributes one annualized midpoint from a tier applicable to the search location. In a fixed nine-posting New York cohort, selecting Cohere’s New York tier raised the lower quartile from USD 290,000 to USD 305,000. The Pydantic brief reconciles the salary distribution, skill counts and citations before either export. [Employer posting](https://jobs.ashbyhq.com/cohere/c4192057-43fa-45c9-a40e-6f29131bf11d)
+LangGraph’s `Send` dispatches batches of up to six postings to three workers. Qwen ranks a source-backed shortlist for each job by returning integer IDs. The graph resolves those IDs to exact quotes and merges the selections with deterministic extraction. Each comparable salary contributes one annualized midpoint from a geographically applicable tier. Selecting Cohere’s New York tier raised the lower quartile for a fixed nine-posting cohort from USD 290,000 to USD 305,000. Pydantic reconciles the salary distribution, skill frequencies and citations before export. [Employer posting](https://jobs.ashbyhq.com/cohere/c4192057-43fa-45c9-a40e-6f29131bf11d)
 
 ## Human review
 
@@ -14,7 +14,7 @@ Each pause calls `interrupt()`. SQLite saves the checkpoint under the run ID. Th
 
 ## Failure modes
 
-The eight boards favor technology employers. Reposts can inflate recent demand. Short excerpts can miss skills expressed as responsibilities, especially in business roles. San Francisco’s pay estimates draw on only ten postings with comparable USD base pay. The outlook abstains below ten postings or two employers. Larger samples still measure advertised demand, while recruiting difficulty also depends on candidate supply. [San Francisco evidence](samples/clear/brief.md)
+The eight boards favor technology employers. Reposts can inflate recent demand. A source quote verifies wording, but a label can still be vague. The San Francisco sample includes “designing” for two roles. A capability missing from the shortlist is unavailable to the model. San Francisco’s salary estimates draw on ten postings. The outlook abstains below ten postings or two employers. Larger samples still measure demand, while hiring difficulty also depends on candidate supply. [San Francisco evidence](samples/clear/brief.md)
 
 ## Next steps
 

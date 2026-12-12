@@ -2,7 +2,7 @@
 
 These investigations used a 13 December 2026 reference date, local Qwen3 4B and a saved capture of 1,638 public postings from eight Ashby boards. The capture finished at 00:21 India time on 13 December. Qwen selected all three searches through the bound jobs tool. No board errors were recorded. Each reviewer approved a target of 12 postings.
 
-Both investigations fetched employer records from the capture and sent their postings to local Qwen for skill extraction. After correcting duplicate technology names such as “Python proficiency,” we replayed the final `brief` node from each run’s saved SQLite checkpoint. The approved plan, executed queries, retained posting order, salaries and model observations were identical across the replay. Only deterministic aggregation and rendering ran again.
+Each run used a fresh SQLite thread and executed the complete graph with the bound jobs tool and local Qwen. For skill analysis, Qwen selected integer IDs from each posting’s shortlist of capabilities and source quotes. The graph checked that each selection belonged to the referenced posting and counted each accepted capability once per posting.
 
 | Original request | Human review | Search results | Artifacts |
 | --- | --- | --- | --- |
@@ -13,9 +13,9 @@ Both investigations fetched employer records from the capture and sent their pos
 
 Each CSV lists the postings matched by every recorded search. The attempt columns give each posting’s rank in that query. A numbered `retained_order` identifies an analyzed posting and its source in the Markdown. Each JSON source includes the counted skills and their short supporting quotes, and each comparable salary includes its selected range and any geographic tier. Employer links can expire when openings close.
 
-For San Francisco, the median of the 10 comparable salary midpoints was USD 336,000. In New York the 9 comparable postings gave an annual USD band of 305,000–355,500, with a median of 312,500. The independent sample tests recalculate the percentiles, counts and citations from the artifacts in a clone. [Sample tests](../tests/integration/test_published_samples.py)
+For San Francisco, the median of the 10 comparable salary midpoints was USD 336,000. In New York, 9 comparable postings gave an annual USD band of 305,000–355,500, with a median of 312,500. The independent sample tests recalculate the percentiles, counts and citations from the artifacts in a clone. [Sample tests](../tests/integration/test_published_samples.py)
 
-Both runs encountered malformed model observations and recorded their retries. The checkpoints retained 21 source-grounded model mentions across ten San Francisco postings and one mention for New York. Combining those observations with the deterministic extractor produced 80 cited skill mentions for San Francisco and 65 for New York. Each of the 145 quotes occurs in its captured source description.
+Both runs completed with zero model warnings. The checkpoints retained 48 grounded model mentions across 12 San Francisco postings and 50 across 12 New York postings. Combining these observations with deterministic extraction produced 98 cited skill mentions for San Francisco and 99 for New York. All 197 quotes occur verbatim in the captured source descriptions.
 
 ## Run the scenarios again
 

@@ -150,6 +150,10 @@
         "count": 2
       },
       {
+        "name": "designing",
+        "count": 2
+      },
+      {
         "name": "Distributed systems",
         "count": 2
       },
@@ -158,11 +162,7 @@
         "count": 2
       },
       {
-        "name": "Kubernetes",
-        "count": 2
-      },
-      {
-        "name": "SQL",
+        "name": "integrating",
         "count": 2
       }
     ]
@@ -182,6 +182,10 @@
         {
           "skill": "Fintech",
           "quote": "Experience in fintech, payments, or capital markets (international"
+        },
+        {
+          "skill": "integrating",
+          "quote": "Experience integrating with third-party financial APIs or international"
         },
         {
           "skill": "Payments",
@@ -204,6 +208,10 @@
       "url": "https://jobs.ashbyhq.com/notion/6cc63b00-3a79-4f34-ae85-7b7283ecbf1d",
       "location": "San Francisco, California, United States; New York, New York, United States",
       "skill_evidence": [
+        {
+          "skill": "applying AI tooling",
+          "quote": "Experience applying AI tooling to defensive security workflows."
+        },
         {
           "skill": "AWS",
           "quote": "posture of our AWS accounts and cloud infrastructure."
@@ -240,8 +248,8 @@
       "location": "San Francisco, California, United States; New York City, United States",
       "skill_evidence": [
         {
-          "skill": "AI-powered applications",
-          "quote": "build data-intensive, AI-powered applications and infrastructure"
+          "skill": "data ingestion",
+          "quote": "end-to-end—from infrastructure and data ingestion to frontend tooling"
         },
         {
           "skill": "Data pipelines",
@@ -256,12 +264,24 @@
           "quote": "like Spark, Kafka, Flink, data warehouses, and SQL"
         },
         {
+          "skill": "intelligence systems",
+          "quote": "and maintain intelligence systems that detect, triage, and"
+        },
+        {
           "skill": "Kafka",
           "quote": "like Spark, Kafka, Flink, data warehouses, and SQL"
         },
         {
+          "skill": "operating large-scale data pipelines",
+          "quote": "building and operating large-scale data pipelines or search/retrieval"
+        },
+        {
           "skill": "Python",
           "quote": "proficient in Python and/or TypeScript, and familiar with"
+        },
+        {
+          "skill": "search/retrieval systems",
+          "quote": "and operating large-scale data pipelines or search/retrieval systems"
         },
         {
           "skill": "Spark",
@@ -300,12 +320,20 @@
           "quote": "GDPR and CCPA/CPRA, and the ability to turn"
         },
         {
+          "skill": "data discovery",
+          "quote": "Develop data discovery, classification, and lineage that keep"
+        },
+        {
           "skill": "GDPR",
           "quote": "knowledge of GDPR and CCPA/CPRA, and the ability"
         },
         {
           "skill": "Go",
           "quote": "in Python, Go, TypeScript, or a comparable language,"
+        },
+        {
+          "skill": "privacy-enhancing technologies",
+          "quote": "Experience with privacy-enhancing technologies such as pseudonymization, tokenization,"
         },
         {
           "skill": "Python",
@@ -335,6 +363,22 @@
       "url": "https://jobs.ashbyhq.com/notion/17338911-9313-4146-90f5-abd9fa5a17b0",
       "location": "San Francisco, California, United States; New York, New York, United States",
       "skill_evidence": [
+        {
+          "skill": "AI-powered systems",
+          "quote": "Build scalable, AI-powered systems to detect, investigate, and"
+        },
+        {
+          "skill": "applying data science",
+          "quote": "Experience applying data science or statistical analysis to"
+        },
+        {
+          "skill": "Data analysis",
+          "quote": "hands-on investigation, data analysis, and software engineering to"
+        },
+        {
+          "skill": "detecting",
+          "quote": "hands-on experience detecting, investigating, and mitigating fraud, abuse,"
+        },
         {
           "skill": "LLMs",
           "quote": "using AI (LLMs and/or classical ML) to solve"
@@ -379,6 +423,14 @@
           "quote": "applications using React, TypeScript, and modern frontend tools."
         },
         {
+          "skill": "Shape frontend architecture",
+          "quote": "Shape frontend architecture across reusable components, client state,"
+        },
+        {
+          "skill": "shipping interactive web applications",
+          "quote": "substantial experience shipping interactive web applications using React,"
+        },
+        {
           "skill": "TypeScript",
           "quote": "applications using React, TypeScript, and modern frontend tools."
         }
@@ -397,7 +449,16 @@
       "employer": "Notion",
       "url": "https://jobs.ashbyhq.com/notion/c777ed1e-e23f-4b76-bc21-039aaf06c1de",
       "location": "San Francisco, California, United States; New York, New York, United States",
-      "skill_evidence": [],
+      "skill_evidence": [
+        {
+          "skill": "Clear communication",
+          "quote": "Clear communication: You write clearly about tradeoffs, disagree"
+        },
+        {
+          "skill": "design reviews",
+          "quote": "calls, run design reviews, and decide what the"
+        }
+      ],
       "published_at": "2026-11-25",
       "structured_pay_disclosed": false
     },
@@ -427,6 +488,10 @@
         {
           "skill": "Custom scheduling",
           "quote": "Experience with custom scheduling, multi-cluster orchestration, or distributed"
+        },
+        {
+          "skill": "designing",
+          "quote": "Experience designing and running production backend or infrastructure"
         },
         {
           "skill": "Distributed state machines",
@@ -465,12 +530,20 @@
           "quote": "experience with Linux systems and modern infrastructure (for"
         },
         {
+          "skill": "Linux systems",
+          "quote": "experience with Linux systems and modern infrastructure (for"
+        },
+        {
           "skill": "Multi-cluster orchestration",
           "quote": "custom scheduling, multi-cluster orchestration, or distributed state machines."
         },
         {
-          "skill": "Snapshotting",
+          "skill": "snapshotting",
           "quote": "Experience with snapshotting, copy-on-write filesystems, or block storage."
+        },
+        {
+          "skill": "stateful systems",
+          "quote": "Build stateful systems that manage long-lived execution environments"
         },
         {
           "skill": "System design",
@@ -497,6 +570,10 @@
           "quote": "designers, balancing visual detail, accessibility, responsiveness, and maintainability."
         },
         {
+          "skill": "evolving reusable component systems",
+          "quote": "with experience building and evolving reusable component systems."
+        },
+        {
           "skill": "Experimentation",
           "quote": "web growth, experimentation, or conversion optimization is a"
         },
@@ -509,7 +586,11 @@
           "quote": "Experience with React or Next.js, or with high-traffic,"
         },
         {
-          "skill": "Web growth",
+          "skill": "Use analytics",
+          "quote": "Use analytics, feature flags, and experiments to understand"
+        },
+        {
+          "skill": "web growth",
           "quote": "B2B products, web growth, experimentation, or conversion optimization"
         }
       ],
@@ -529,8 +610,28 @@
       "location": "New York, NY (HQ), New York City, USA",
       "skill_evidence": [
         {
+          "skill": "agent systems",
+          "quote": "building AI-powered products, agent systems or developer tools"
+        },
+        {
+          "skill": "backend systems",
+          "quote": "products and backend systems from problem discovery and"
+        },
+        {
+          "skill": "data models",
+          "quote": "the APIs, data models, integrations, and workflows that"
+        },
+        {
+          "skill": "designing",
+          "quote": "and experience designing, building, and operating production services,"
+        },
+        {
           "skill": "Product judgment",
           "quote": "Product judgment: you can identify the real user"
+        },
+        {
+          "skill": "shipping products people use",
+          "quote": "building and shipping products people use, with meaningful"
         }
       ],
       "published_at": "2026-11-17",
@@ -549,12 +650,32 @@
       "location": "United States, San Francisco, California; San Francisco, California, United States; Canada; New York, United States; Ottawa, Ontario, Canada; Toronto, Ontario, Canada; Montreal, Quebec, Canada",
       "skill_evidence": [
         {
+          "skill": "cloud object storage",
+          "quote": "experience with cloud object storage such as S3"
+        },
+        {
+          "skill": "data-loading",
+          "quote": "with the data-loading and checkpointing patterns used in"
+        },
+        {
+          "skill": "distributed storage system",
+          "quote": "operate the distributed storage system that feeds model"
+        },
+        {
+          "skill": "HPC filesystems",
+          "quote": "parallel or HPC filesystems such as Weka, VAST,"
+        },
+        {
           "skill": "Kubernetes",
           "quote": "across multiple Kubernetes clusters at petabyte scale, setting"
         },
         {
           "skill": "Python",
           "quote": "ability in Python and Go, with the ability"
+        },
+        {
+          "skill": "running stateful systems",
+          "quote": "Proven experience running stateful systems on Kubernetes, including"
         }
       ],
       "published_at": "2026-11-16",
@@ -574,16 +695,32 @@
       "location": "San Francisco, California, United States; Remote (United States), California; London, United Kingdom; Belgrade, Serbia; New York City, United States; Dublin, Ireland",
       "skill_evidence": [
         {
+          "skill": "at least one major programming language",
+          "quote": "Proficiency in at least one major programming language"
+        },
+        {
           "skill": "AWS",
           "quote": "cloud infrastructure (AWS preferred) and building secure, multi-tenant"
+        },
+        {
+          "skill": "building LLM-powered agents",
+          "quote": "Bonus: experience building LLM-powered agents, evaluation frameworks, or"
         },
         {
           "skill": "CI/CD",
           "quote": "control and CI/CD, cloud providers, identity providers, security"
         },
         {
+          "skill": "cloud infrastructure",
+          "quote": "Familiarity with cloud infrastructure (AWS preferred) and building"
+        },
+        {
           "skill": "Data pipelines",
           "quote": "multi-tenant services, data pipelines, and secure execution environments"
+        },
+        {
+          "skill": "integrating",
+          "quote": "Experience integrating with security- or developer-relevant systems such"
         },
         {
           "skill": "Python",
@@ -655,7 +792,7 @@
     },
     "postings_analyzed": 12,
     "assumptions": [
-      "Some model observations were malformed. Valid observations from the retry were retained.",
+      "The model returned 50 schema-valid skill selections. Source checks verified 50 distinct selections across 12 of 12 analyzed postings.",
       "Volume covers the configured public job boards and search window.",
       "Publication dates reflect the source's latest publication and can include reposts.",
       "Annualization uses 2,080 hours, 260 work days, 52 weeks, and 12 months. Percentiles use one range midpoint per posting.",

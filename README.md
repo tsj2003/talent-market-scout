@@ -86,4 +86,4 @@ The model and provider can time out, and hardware determines latency. If the bro
 - [One-page write-up](WRITEUP.md)
 - [Two sample runs with review transcripts, JSON and Markdown briefs, and posting-level evidence](samples/README.md)
 - [Demo walkthrough](DEMO.md)
-- [Verification report](VERIFICATION_REPORT.md) and [dependency audit](DEPENDENCIES.md)
+- [Rubric evaluation](RUBRIC_EVALUATION.md), [verification report](VERIFICATION_REPORT.md) and [dependency audit](DEPENDENCIES.md)

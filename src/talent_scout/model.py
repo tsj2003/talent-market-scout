@@ -23,7 +23,7 @@ class RecoverableResponse(BaseModel, ABC):
 
     @classmethod
     @abstractmethod
-    def recover(cls, responses: Sequence[str], data: object) -> Self | None: ...
+    def recover(cls, responses: Sequence[str]) -> Self | None: ...
 
 
 class ModelError(RuntimeError):
@@ -126,13 +126,17 @@ class OllamaModel:
 
     def structured(self, schema: type[Output], *, system: str, data: object) -> Output:
         prompt = system + " Return compact JSON only. /no_think"
+        # Indexed option choices are short even for a full six-posting batch.
+        token_limit = 600 if issubclass(schema, RecoverableResponse) else 950
         rejected: list[str] = []
         for _ in range(2):
             try:
-                response = self._chat(prompt, data, {"format": schema.model_json_schema()}, num_predict=1600)
+                response = self._chat(
+                    prompt, data, {"format": schema.model_json_schema()}, num_predict=token_limit
+                )
                 result = schema.model_validate_json(response.content, strict=True)
                 if rejected and issubclass(schema, RecoverableResponse):
-                    recovered = schema.recover([response.content, *rejected], data)
+                    recovered = schema.recover([response.content, *rejected])
                     if isinstance(recovered, schema):
                         return recovered
                 return result
@@ -149,7 +153,7 @@ class OllamaModel:
                     raise
                 prompt = system + " Return only JSON conforming to the schema. /no_think"
         if rejected and issubclass(schema, RecoverableResponse):
-            recovered = schema.recover(rejected, data)
+            recovered = schema.recover(rejected)
             if isinstance(recovered, schema):
                 return recovered
         raise ModelError("invalid_model_output")

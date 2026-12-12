@@ -131,42 +131,62 @@ def test_retry_preserves_valid_sibling_observations_from_both_attempts(
     from talent_scout.graph import _BatchOutput
 
     responses, requests = transport
-    failed = {"skill": "Inference", "quote": "one two three four five six seven eight nine ten"}
-    for pid, good in [
-        ("first", {"skill": "Python", "quote": "Develop models using Python."}),
-        ("second", {"skill": "Rust", "quote": "Develop services using Rust."}),
-    ]:
-        payload = {"observations": [{"posting_id": pid, "skills": [good, failed]}]}
+    for index, good in [(0, 2), (1, 0)]:
+        payload = {"observations": [{"posting_index": index, "option_indices": [good, "2", False, -1]}]}
         responses.append(json.dumps({"message": {"content": json.dumps(payload)}}).encode())
     result = OllamaModel("qwen3:4b").structured(_BatchOutput, system="Extract", data=[])
     assert len(requests) == 2 and result.recovered
-    assert {row.posting_id: [item.skill for item in row.skills] for row in result.observations} == {
-        "first": ["Python"],
-        "second": ["Rust"],
-    }
+    assert {row.posting_index: row.option_indices for row in result.observations} == {0: [2], 1: [0]}
+    assert requests[0]["format"] == _BatchOutput.model_json_schema()
+    fields = _BatchOutput.model_json_schema()["$defs"]["_ProposedObservation"]["properties"]
+    assert fields["option_indices"]["items"]["type"] == "integer"
+    assert fields["option_indices"]["maxItems"] == 5
+    assert set(fields) == {"posting_index", "option_indices"}
 
 
-def test_malformed_attempt_recovers_short_citation_from_that_posting_only(
+def test_indexed_answers_bind_to_local_option_and_exact_positive_source(
     transport: tuple[list[bytes], list[dict[str, object]]],
 ) -> None:
-    from talent_scout.graph import _BatchOutput, _ground_skills
+    from talent_scout.graph import _batch_data, _BatchOutput, _ground_skills
+    from talent_scout.schemas import Posting
 
-    text = "Qualifications:\nDemonstrate fluency in Portuguese when interpreting court proceedings."
-    docs = [{"id": "listing", "description": text}, {"id": "other", "description": "Manage external audits."}]
-    responses, requests = transport
-    rows = [
-        {"posting_id": pid, "skills": [{"skill": "Portuguese fluency", "quote": "in Portuguese"}]}
-        for pid in ("listing", "other")
+    texts = [
+        "Qualifications:\nDevelop forecasting models using Python.\nNo experience with Rust is required.",
+        "Requirements:\nConduct financial audits using PostgreSQL.",
     ]
-    responses.extend(
-        [
-            json.dumps({"message": {"content": json.dumps({"observations": rows})}}).encode(),
-            b'{"message":{"content":"bad"}}',
-        ]
-    )
-    result = OllamaModel("qwen3:4b").structured(_BatchOutput, system="Extract", data=docs)
-    assert result.recovered and len(requests) == 2
-    assert [r.posting_id for r in result.observations] == ["listing"]
-    grounded = _ground_skills(result.observations, {"listing": text, "other": "Manage external audits."})
-    assert grounded[0].skills[0].skill == "Portuguese fluency"
-    assert grounded[0].skills[0].quote in text and 3 <= len(grounded[0].skills[0].quote.split()) <= 8
+    posts = [
+        Posting(
+            id=f"source-{i}",
+            title="Audit analyst",
+            board="example",
+            employer="Example",
+            location="Boston",
+            url="https://example.test/role",
+            description=text,
+        )
+        for i, text in enumerate(texts)
+    ]
+    docs = _batch_data(posts)
+    ref = next(o["id"] for o in docs[0]["options"] if o["skill"] == "Python")
+    ref2 = next(o["id"] for o in docs[1]["options"] if o["skill"] == "PostgreSQL")
+    assert all("rust" != o["skill"].casefold() for o in docs[0]["options"])
+    rows = [
+        {"posting_index": 0, "option_indices": [ref, ref, 999]},
+        {"posting_index": 1, "option_indices": [ref2]},
+        {"posting_index": 999, "option_indices": [ref]},
+    ]
+    responses, requests = transport
+    responses.append(json.dumps({"message": {"content": json.dumps({"observations": rows})}}).encode())
+    result = OllamaModel("qwen3:4b").structured(_BatchOutput, system="Select", data=docs)
+    assert len(requests) == 1
+    observations = _ground_skills(result.observations, posts, docs)
+    assert [(r.posting_id, [m.skill for m in r.skills]) for r in observations] == [
+        ("source-0", ["Python"]),
+        ("source-1", ["PostgreSQL"]),
+    ]
+    for index, row in enumerate(observations):
+        assert row.skills[0].quote in texts[index]
+        assert 3 <= len(row.skills[0].quote.split()) <= 8
+    # Mutating the source evidence map cannot manufacture a true source reference.
+    docs[0]["options"][ref]["evidence"] = "Unrelated words from a different posting."
+    assert [r.posting_id for r in _ground_skills(result.observations, posts, docs)] == ["source-1"]

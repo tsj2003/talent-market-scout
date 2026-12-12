@@ -29,7 +29,7 @@ class _Source:
         self.postings = [
             Posting(
                 id=f"posting-{index}",
-                title="Software Engineer",
+                title=f"Software Engineer {index}",
                 employer="Example Works",
                 location="Austin, Texas",
                 published_at=_TODAY,
@@ -77,10 +77,17 @@ class _Model:
             {
                 "observations": [
                     {
-                        "posting_id": item["id"],
-                        "skills": [
-                            {"skill": "Capacity planning", "quote": "Capacity planning skills are essential"},
-                            {"skill": "Rust", "quote": "Five years of Rust"},
+                        "posting_index": item["posting_index"],
+                        "option_indices": [
+                            next(
+                                (
+                                    o["id"]
+                                    for o in item["options"]
+                                    if o["skill"].casefold() == "capacity planning"
+                                ),
+                                999,
+                            ),
+                            1000,
                         ],
                     }
                     for item in data
@@ -262,18 +269,18 @@ class _OverlappingModel(_Model):
 
     def structured[Output: BaseModel](self, schema: type[Output], *, system: str, data: object) -> Output:
         assert isinstance(data, list)
-        first = data[0]["id"]
+        first = data[0]["title"]
         with self.lock:
             self.active += 1
             self.peak = max(self.peak, self.active)
         try:
             self.ready.wait()
-            if first == "posting-6":
+            if first == "Software Engineer 6":
                 raise ModelError("invalid_model_output")
-            if first == "posting-0":
+            if first == "Software Engineer 0":
                 assert self.last_finished.wait(5)
             result = super().structured(schema, system=system, data=data)
-            if first == "posting-12":
+            if first == "Software Engineer 12":
                 self.last_finished.set()
             return result
         finally:
@@ -452,3 +459,65 @@ def test_state_exposes_nested_domain_contracts_and_rejects_invalid_checkpoint_re
     assert ("batch_results", "0", "observations", 0, "posting_id") in {
         e["loc"] for e in caught.value.errors()
     }
+
+
+@pytest.mark.parametrize("recover_missing", [True, False])
+def test_indexed_retry_is_scoped_and_reports_verified_posting_coverage(
+    tmp_path: Path, recover_missing: bool
+) -> None:
+    class SelectedModel(_Model):
+        def __init__(self) -> None:
+            super().__init__()
+            self.requests: list[list[str]] = []
+
+        def structured[Output: BaseModel](self, schema: type[Output], *, system: str, data: object) -> Output:
+            assert isinstance(data, list)
+            self.requests.append([r["title"] for r in data])
+            doc = data[0]
+            option = next(o for o in doc["options"] if o["skill"].casefold() == "capacity planning")
+            option_id = option["id"] if len(self.requests) == 1 or recover_missing else 1000
+            return schema.model_validate(
+                {"observations": [{"posting_index": 0, "option_indices": [option_id]}]}
+            )
+
+    model = SelectedModel()
+    source = _Source(2)
+    config: RunnableConfig = {"configurable": {"thread_id": "selection-coverage"}}
+    with open_checkpointer(tmp_path / "coverage.sqlite3") as checkpoint:
+        graph = build_graph(model, source, checkpoint, today=lambda: _TODAY, target=2)
+        graph.invoke({"request": {"role": "Software Engineer", "location": "Austin, Texas"}}, config)
+        state = graph.invoke(Command(resume={"action": "approve"}), config)
+    brief = MarketBrief.model_validate(state["brief"])
+    assert model.requests == [["Software Engineer 0", "Software Engineer 1"], ["Software Engineer 1"]]
+    covered = 2 if recover_missing else 1
+    assert len(state["observations"]) == covered
+    assert [r["posting_id"] for r in state["observations"]] == [f"posting-{i}" for i in range(covered)]
+    assert all(
+        row["skills"][0]["quote"] in source.postings[i].description
+        for i, row in enumerate(state["observations"])
+    )
+    assert any(
+        f"verified {covered} distinct selections across {covered} of 2" in note
+        for note in brief.run_notes.assumptions
+    )
+    assert {i.name: i.count for i in brief.metrics.skills}["Capacity planning"] == covered
+
+
+def test_unchosen_open_vocabulary_option_never_becomes_a_counted_model_skill(tmp_path: Path) -> None:
+    class SelectOnlyPython(_Model):
+        def structured[Output: BaseModel](self, schema: type[Output], *, system: str, data: object) -> Output:
+            assert isinstance(data, list) and len(data) == 1
+            options = {o["skill"].casefold(): o["id"] for o in data[0]["options"]}
+            assert "capacity planning" in options
+            return schema.model_validate(
+                {"observations": [{"posting_index": 0, "option_indices": [options["python"]]}]}
+            )
+
+    config: RunnableConfig = {"configurable": {"thread_id": "rank-options"}}
+    with open_checkpointer(tmp_path / "rank-options.sqlite3") as checkpoint:
+        graph = build_graph(SelectOnlyPython(), _Source(1), checkpoint, today=lambda: _TODAY, target=1)
+        graph.invoke({"request": {"role": "Software Engineer", "location": "Austin, Texas"}}, config)
+        state = graph.invoke(Command(resume={"action": "approve"}), config)
+    assert [item["skill"] for item in state["observations"][0]["skills"]] == ["Python"]
+    brief = MarketBrief.model_validate(state["brief"])
+    assert {i.name for i in brief.metrics.skills} == {"Python", "PostgreSQL"}

@@ -5,6 +5,7 @@ from collections import defaultdict
 from collections.abc import Iterable, Iterator
 from functools import lru_cache
 
+from .keyphrases import capability_spans
 from .privacy import mask_text
 from .schemas import Posting, SkillEvidence, SkillMention, SkillObservation
 
@@ -99,14 +100,21 @@ _BY_ALIAS = {alias.casefold(): name for name, aliases in _ALIAS_GROUPS.items() f
 
 # Keep source spans intact. Older snapshots flattened list items and headings onto one line.
 _HEADING = re.compile(
-    r"\b(?P<qual>minimum qualifications|preferred qualifications|basic qualifications|"
-    r"(?:what (?:you['’]ll|you will) (?:do|bring|achieve|need))|what we(?:['’]re| are) looking for|"
-    r"you might thrive in this role if you|in this role,? you will|skills you['’]ll need to bring|"
-    r"your responsibilities|key responsibilities|required skills|qualifications(?=\s*[:\n])|"
-    r"requirements(?=\s*[:\n])|responsibilities(?=\s*[:\n]))\b|"
+    r"\b(?P<qual>(?:minimum|preferred|basic|essential|desired) qualifications|"
+    r"what (?:you['’]ll|you will) (?:bring|need)|what we(?:['’]re| are) looking for|"
+    r"you might thrive in this role if you|skills you['’]ll need to bring|"
+    r"what you bring|who you are|about you|required skills|"
+    r"(?:qualifications|requirements|skills and experience|what it takes)(?=\s*[:\n]))\b|"
+    r"\b(?P<duties>what (?:you['’]ll|you will) (?:do|achieve|work on)|in this role,? you will|"
+    r"your responsibilities|key responsibilities|essential duties|key accountabilities|"
+    r"your day.to.day|your impact|how you['’]ll contribute|"
+    r"(?:responsibilities|duties|accountabilities|the work|what you do)(?=\s*[:\n]))\b|"
     r"\b(?P<role>about (?:the|this) role|the opportunity)\b|"
     r"\b(?P<background>who we are|about (?:the team|us|our company|the company)|"
-    r"our benefits|what we offer|equal opportunity employer|compensation and benefits)\b",
+    r"our benefits|what we offer|equal opportunity employer|compensation and benefits|"
+    r"benefits (?:available|offered)|referral instructions|other notices|a note on AI|"
+    r"(?m:^about [A-Z][^\n:]{0,45}(?=[:\n]|$))|"
+    r"(?:benefits|perks|total rewards|how to apply|our mission)(?=\s*[:\n]))\b",
     re.I,
 )
 _BREAK = re.compile(r"(?:\n+|\s+[-•]\s+|(?<=[.!?])\s+(?=[A-Z*])|;\s+)")
@@ -116,7 +124,9 @@ _DUTY = re.compile(
     r"required|essential|responsib\w*|skills? (?:include|in)|qualified|demonstrated|"
     r"build|develop|own|maintain|design|implement|analy[sz]e|manage|deploy|operate|"
     r"coordinate|conduct|perform|lead|monitor|prepare|administer|audit|draft|negotiate|advise|"
-    r"interpret|research|translate|assess|forecast|facilitate|evaluate|oversee|execute|drive|deliver)\b",
+    r"interpret|research|translate|assess|forecast|facilitate|evaluate|oversee|execute|drive|deliver|"
+    r"inspect|calibrate|repair|schedule|verify|reconcile|review|test|plan|train|coach|"
+    r"publish|install|write|document|track|assemble|organize|resolve|supervise)\b",
     re.I,
 )
 _CONTEXT = re.compile(
@@ -161,21 +171,26 @@ def _sections(description: str) -> Iterator[tuple[str, str]]:
 
 
 @lru_cache(maxsize=512)
-def _passages(description: str) -> tuple[str, ...]:
+def _passage_rows(description: str) -> tuple[tuple[str, str], ...]:
     # Older captures cut text at 2,200 characters and newer ones at 8,000. An
     # unfinished trailing clause can turn a partial word into a fictitious skill.
     if len(description) in {2200, 8000} and description[-1].isalnum():
         cut = max(description.rfind(marker) for marker in (",", ".", ";", "\n", " - "))
         description = description[: cut + 1] if cut >= 0 else description.rsplit(" ", 1)[0]
-    result: list[str] = []
+    result: list[tuple[str, str]] = []
     for section, body in _sections(description):
         for source in _BREAK.split(body):
-            passage = source.strip(" \r\n\t:-•")
+            passage = source.strip(" \r\n\t:-•*")
             if section == "background" or not passage or _CONTEXT.search(passage):
                 continue
-            if section == "qual" or _DUTY.search(passage):
-                result.append(passage)
+            if section in {"qual", "duties"} or _DUTY.search(passage) or _QUALIFICATION.search(passage):
+                kind = "qual" if section == "qual" or _QUALIFICATION.search(passage) else "duties"
+                result.append((kind, passage))
     return tuple(result)
+
+
+def _passages(description: str) -> tuple[str, ...]:
+    return tuple(passage for _, passage in _passage_rows(description))
 
 
 def _positive(passage: str, start: int, end: int) -> bool:
@@ -326,42 +341,79 @@ _LOW_SIGNAL = re.compile(
 )
 
 
-def qualification_excerpt(description: str, byte_budget: int = 1000) -> str:
-    """Alternate concrete duties and qualifications, preserving verbatim source lines."""
-    qualifications: list[tuple[int, str]] = []
-    duties: list[tuple[int, str]] = []
-    for passage in _passages(description):
-        if len(passage.split()) < 3 or _LOW_SIGNAL.search(passage):
+def _passage_chunks(text: str, max_bytes: int) -> Iterator[str]:
+    """Keep source spelling, spacing and word boundaries when dividing long sentences."""
+    words = list(re.finditer(r"\S+", text))
+    start = 0
+    while start < len(words):
+        end = start
+        clause_end = start
+        while end < len(words):
+            piece = text[words[start].start() : words[end].end()]
+            if len(piece.encode("utf-8")) > max_bytes:
+                break
+            end += 1
+            if end - start >= 5 and words[end - 1][0].endswith((",", ";", ":")):
+                clause_end = end
+        if end == start:  # Skip a single over-budget token such as a URL.
+            start += 1
             continue
-        # Divide lengthy paragraphs on source punctuation, preserving descriptions
-        # of unfamiliar disciplines whose names need not occur in the vocabulary.
-        pieces = re.split(r"(?<=[,;:])\s+(?=.{65})", passage) if len(passage) > 270 else [passage]
-        for piece in pieces:
-            if len(piece.split()) < 3:
+        if end < len(words) and clause_end > start:
+            end = clause_end
+        if end - start >= 3:
+            yield text[words[start].start() : words[end - 1].end()]
+        elif end == len(words) and end >= 3:
+            tail = text[words[end - 3].start() : words[end - 1].end()]
+            if len(tail.encode("utf-8")) <= max_bytes:
+                yield tail
+        start = end
+
+
+def qualification_passages(description: str, byte_budget: int = 1050) -> list[str]:
+    """Return source spans from across the posting's duties and qualifications.
+
+    Give each part of both sections a chance before adding another line from the
+    same part. Familiar technology names receive no priority over other occupations.
+    """
+    groups: dict[str, list[tuple[int, str]]] = {"duties": [], "qual": []}
+    seen: set[str] = set()
+    max_bytes = min(200, max(1, byte_budget // 6))
+    for kind, passage in _passage_rows(description):
+        for piece in _passage_chunks(passage, max_bytes):
+            key = " ".join(piece.casefold().split()).strip(".,;:")
+            if key in seen or mask_text(piece) != piece:
                 continue
-            if len(piece) > 270:
-                piece = piece[:270].rsplit(" ", 1)[0]
-            named = bool(_VOCAB.search(piece))
-            enumerated = "," in piece or " and " in piece
-            duty = bool(_DUTY.search(piece))
-            score = int(named) + int(enumerated) + int(duty) + int(35 <= len(piece) <= 225)
-            if qual := _QUALIFICATION.search(piece):
-                qualifications.append((score + int(qual.start() < 30), piece))
-            else:
-                duties.append((score, piece))
-    ordered = [sorted(group, key=lambda row: -row[0]) for group in (qualifications, duties)]
+            seen.add(key)
+            # Prefer self-contained candidate requirements or actions over generic recruiting copy.
+            score = int(bool(_DUTY.search(piece))) + int(bool(_QUALIFICATION.search(piece)))
+            score += int(30 <= len(piece) <= max_bytes) - 3 * bool(_LOW_SIGNAL.search(piece))
+            groups[kind].append((score, piece))
+
+    # Walk the early, middle and late portions of each group before revisiting it.
+    buckets: list[list[tuple[int, str]]] = []
+    for third in range(3):
+        for rows in groups.values():
+            bucket = [item for i, item in enumerate(rows) if i * 3 // len(rows) == third]
+            if bucket:
+                buckets.append(sorted(bucket, key=lambda item: -item[0]))
     selected: list[str] = []
     used = 0
-    for index in range(max(map(len, ordered))):
-        for group in ordered:
-            if index >= len(group):
+    for rank in range(max((len(bucket) for bucket in buckets), default=0)):
+        for bucket in buckets:
+            if rank >= len(bucket):
                 continue
-            piece = group[index][1]
+            piece = bucket[rank][1]
             width = len(piece.encode("utf-8")) + 1
-            if piece not in selected and used + width <= byte_budget:
-                used += width
+            if used + width <= byte_budget:
                 selected.append(piece)
-    return "\n".join(selected)
+                used += width
+                if len(selected) == 12:
+                    return selected
+    return selected
+
+
+def qualification_excerpt(description: str, byte_budget: int = 1000) -> str:
+    return "\n".join(qualification_passages(description, byte_budget))
 
 
 _QUALIFIER_FORMS = {
@@ -388,7 +440,7 @@ def _skill_forms(name: str) -> tuple[str, tuple[str, ...]]:
     return name, (name,)
 
 
-def _proposal(description: str, mention: SkillMention, *, selected_lines: bool) -> SkillEvidence | None:
+def _proposal(description: str, mention: SkillMention) -> SkillEvidence | None:
     name = " ".join(mention.skill.split()).strip(".,:;")
     if (
         len(name) < 2
@@ -402,10 +454,7 @@ def _proposal(description: str, mention: SkillMention, *, selected_lines: bool) 
     if not 2 <= word_count <= 8 or mask_text(quote) != quote or mask_text(name) != name:
         return None
     canonical, forms = _skill_forms(name)
-    # A selected excerpt can omit its original heading. The graph always grounds
-    # the resulting expanded quote again against the complete retained posting.
-    passages = description.splitlines() if selected_lines else _passages(description)
-    for passage in passages:
+    for passage in _passages(description):
         for literal in re.finditer(re.escape(quote), passage):
             if (literal.start() > 0 and passage[literal.start() - 1].isalnum() and quote[0].isalnum()) or (
                 literal.end() < len(passage) and passage[literal.end()].isalnum() and quote[-1].isalnum()
@@ -447,14 +496,103 @@ def _proposal(description: str, mention: SkillMention, *, selected_lines: bool) 
     return None
 
 
-def ground_proposals(
-    description: str, mentions: Iterable[SkillMention], *, selected_lines: bool = False
-) -> list[SkillEvidence]:
+def ground_proposals(description: str, mentions: Iterable[SkillMention]) -> list[SkillEvidence]:
     accepted: dict[str, SkillEvidence] = {}
     for mention in mentions:
-        if item := _proposal(description, mention, selected_lines=selected_lines):
+        if item := _proposal(description, mention):
             accepted.setdefault(item.skill.casefold(), item)
     return list(accepted.values())
+
+
+_INCOMPLETE_PHRASE = re.compile(
+    r"^(?:the|a|an|of|and|or|with|to|from|we|our|your|you|in|across)\b|"
+    r"\b(?:the|a|an|of|and|or|with|to|from|in|across|including)$",
+    re.I,
+)
+
+
+def resolve_selection(description: str, passage: str, phrase: str) -> SkillEvidence | None:
+    """Resolve one source selection. Source casing, context and the quote come from the posting."""
+    label = phrase.strip().strip(".,:;").strip()
+    if (
+        len(label) < 2
+        or len(label.split()) > 7
+        or not any(c.isalpha() for c in label)
+        or mask_text(label) != label
+        or _NOT_SKILL.search(label)
+        or _GENERIC.fullmatch(label)
+        or _INCOMPLETE_PHRASE.search(label)
+    ):
+        return None
+    # Selected passages can be bounded fragments of a longer source sentence. Ground
+    # negation and qualification against the full original passage before counting.
+    for original in _passages(description):
+        if passage not in original:
+            continue
+        offset = original.index(passage)
+        for match in _word(label).finditer(passage):
+            start, end = offset + match.start(), offset + match.end()
+            if not _positive(original, start, end):
+                continue
+            quote = _window(original, start, end)
+            if quote and mask_text(quote) == quote:
+                canonical, _ = _skill_forms(match.group())
+                return SkillEvidence(skill=canonical, quote=quote)
+    return None
+
+
+def skill_options(description: str) -> list[SkillEvidence]:
+    """Enumerate source-backed capabilities the model may select for one posting."""
+    candidates: dict[str, tuple[int, int, str, SkillEvidence]] = {}
+    rows = _passage_rows(description)
+    for i, (kind, passage) in enumerate(rows):
+        for start, end, priority in capability_spans(passage):
+            label = passage[start:end]
+            if (
+                not 2 <= len(label) <= 70
+                or not any(c.isalpha() for c in label)
+                or _GENERIC.fullmatch(label)
+                or _NOT_SKILL.search(label)
+                or _INCOMPLETE_PHRASE.search(label)
+                or not _positive(passage, start, end)
+            ):
+                continue
+            quote = _window(passage, start, end)
+            if not quote or mask_text(quote) != quote:
+                continue
+            canonical, _ = _skill_forms(label)
+            key = canonical.casefold()
+            priority -= 2 * bool(_LOW_SIGNAL.search(passage))
+            if key not in candidates or priority > candidates[key][0]:
+                candidates[key] = (priority, i, kind, SkillEvidence(skill=canonical, quote=quote))
+    # Named tools, explicit qualifications and evidence from a duty heading also
+    # provide valid choices when free-form task phrases are scarce.
+    for term, item in _dictionary(description).items():
+        if term.casefold() not in candidates and mask_text(item.quote) == item.quote:
+            row = next((i for i, (_, text) in enumerate(rows) if item.quote in text), None)
+            if row is not None:
+                candidates[term.casefold()] = (7, row, rows[row][0], item)
+
+    selected: list[SkillEvidence] = []
+    used_rows: dict[int, int] = defaultdict(int)
+    used_sections: dict[tuple[str, int], int] = defaultdict(int)
+    selected_words: list[set[str]] = []
+
+    def priority_for(key: str) -> float:
+        score, row, kind, _ = candidates[key]
+        return score - 2 * used_rows[row] - 0.5 * used_sections[kind, row * 3 // len(rows)]
+
+    while candidates and len(selected) < 16:
+        key = max(candidates, key=priority_for)
+        _, row, kind, item = candidates.pop(key)
+        words = set(re.findall(r"[\w+#]+", key)) - {"the", "a", "an", "of", "own", "use", "lead"}
+        if any(len(words & old) / max(1, len(words | old)) >= 0.65 for old in selected_words):
+            continue
+        selected.append(item)
+        selected_words.append(words)
+        used_rows[row] += 1
+        used_sections[kind, row * 3 // len(rows)] += 1
+    return selected
 
 
 def evidence_by_post(

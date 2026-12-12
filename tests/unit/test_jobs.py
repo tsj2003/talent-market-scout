@@ -328,3 +328,61 @@ def test_decodes_gzip_and_caps_expansion(monkeypatch: pytest.MonkeyPatch) -> Non
     monkeypatch.setattr(jobs, "_MAX_BOARD_BYTES", 80)
     with pytest.raises(jobs._BoardError, match="response_too_large"):
         read(b" " * 4096)
+
+
+def test_retains_masked_tier_labels_and_line_breaks_through_staging(tmp_path: Path) -> None:
+    original = (
+        "Summary\n"
+        + ("Public information. " * 160)
+        + "\nRequirements\nUse SQL. hello@example.test\n"
+        + ("x" * 9000)
+    )
+    label = "SF & NYC"
+
+    def fetch(_board: str, _timeout: float) -> object:
+        return _payload(
+            _post(
+                "tiers",
+                descriptionPlain=original,
+                compensation={
+                    "compensationTiers": [
+                        {"title": label, "components": [_component()]},
+                        {"title": "Texas", "components": [_component()]},
+                        {
+                            "title": "Canada - benefits@example.test",
+                            "components": [_component(currencyCode="CAD")],
+                        },
+                        {"title": "OTE (Base + Bonus)", "components": [_component(100_000, 200_000)]},
+                    ]
+                },
+            )
+        )
+
+    live = AshbySource(("ramp",), fetch=fetch)
+    path = tmp_path / "captured.json"
+    live.stage(path)
+    record = AshbySource(("ramp",), path).search(_query()).postings[0]
+    assert len(record.description) == 8000
+    assert "\nRequirements\nUse SQL. [redacted]\n" in record.description
+    assert "example.test" not in path.read_text()
+    assert {(band.tier, band.currency) for band in record.salaries} == {
+        (label, "USD"),
+        ("Texas", "USD"),
+        ("Canada - [redacted]", "CAD"),
+    }
+
+
+def test_only_ote_tiers_cannot_reenter_as_summary_salary() -> None:
+    source = AshbySource(
+        ("ramp",),
+        fetch=lambda _board, _timeout: _payload(
+            _post(
+                "ote-only",
+                compensation={
+                    "compensationTiers": [{"title": "US On-Target Earnings", "components": [_component()]}],
+                    "summaryComponents": [_component()],
+                },
+            )
+        ),
+    )
+    assert source.search(_query()).postings[0].salaries == []

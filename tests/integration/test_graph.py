@@ -12,9 +12,10 @@ from langchain_core.runnables import RunnableConfig
 from langchain_core.tools import BaseTool
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import Command
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
-from talent_scout.graph import build_graph
+from talent_scout.graph import ScoutState, build_graph
+from talent_scout.jobs import AshbySource
 from talent_scout.model import BoundModel, ModelError
 from talent_scout.schemas import MarketBrief, PlanDecision, Posting, SearchAttempt, SearchQuery, SearchResult
 from talent_scout.store import open_checkpointer
@@ -78,8 +79,6 @@ class _Model:
                     {
                         "posting_id": item["id"],
                         "skills": [
-                            {"skill": "Postgres", "quote": "Python and PostgreSQL"},
-                            {"skill": "Python", "quote": "Python and PostgreSQL"},
                             {"skill": "Capacity planning", "quote": "Capacity planning skills are essential"},
                             {"skill": "Rust", "quote": "Five years of Rust"},
                         ],
@@ -375,3 +374,81 @@ def test_recover_checkpoint_from_before_approval_and_send(
     assert brief.metrics.postings == 1
     assert model.batch_sizes == [1]
     assert "Capacity planning" in {skill.name for skill in brief.metrics.skills}
+
+
+def test_resumed_discipline_preserves_level_and_occupation_through_execution(tmp_path: Path) -> None:
+    config: RunnableConfig = {"configurable": {"thread_id": "level-and-discipline"}}
+    database = tmp_path / "scout.sqlite3"
+    source = _Source(1)
+    model = _Model()
+    with open_checkpointer(database) as checkpoint:
+        graph = build_graph(model, source, checkpoint, today=lambda: _TODAY, target=1)
+        graph.invoke({"request": {"role": "Sr. Engineer", "location": "a city in Texas"}}, config)
+        graph.invoke(Command(resume={"role": "Not sure", "location": "No preference"}), config)
+        assert graph.get_state(config).next == ("clarify",)
+    with open_checkpointer(database) as checkpoint:
+        graph = build_graph(model, source, checkpoint, today=lambda: _TODAY, target=1)
+        graph.invoke(Command(resume={"role": "Software", "location": "statewide"}), config)
+        proposal = SearchQuery.model_validate(graph.get_state(config).interrupts[0].value["plan"])
+        assert (proposal.titles[0], proposal.seniority, proposal.location) == (
+            "Software Engineer",
+            "senior",
+            "Texas",
+        )
+        assert not source.searches
+    with open_checkpointer(database) as checkpoint:
+        graph = build_graph(model, source, checkpoint, today=lambda: _TODAY, target=1)
+        completed = graph.invoke(Command(resume={"action": "approve"}), config)
+    final = MarketBrief.model_validate(completed["brief"])
+    assert [entry.answer for entry in final.run_notes.clarifications] == [
+        "Not sure",
+        "No preference",
+        "Software",
+        "statewide",
+    ]
+    assert len(source.searches) == 1
+    assert source.searches[0].titles == ["Software Engineer"]
+    assert source.searches[0].seniority == final.request.seniority == "senior"
+
+
+@pytest.mark.parametrize("role", ["ML Engineer", "Machine Learning Engineer"])
+def test_sparse_recent_search_includes_approved_synonyms(tmp_path: Path, role: str) -> None:
+    titles = ("ML Engineer", "Machine Learning Engineer", "Machine Learning Scientist", "Engineer")
+    rows = [
+        {
+            "title": title,
+            "isListed": True,
+            "jobUrl": f"https://jobs.ashbyhq.com/ramp/role-{index}",
+            "location": "Austin",
+            "publishedAt": "2026-12-10T00:00:00Z",
+        }
+        for index, title in enumerate(titles)
+    ]
+    source = AshbySource(("ramp",), fetch=lambda _board, _timeout: {"apiVersion": "1", "jobs": rows})
+    config: RunnableConfig = {"configurable": {"thread_id": "aliases"}}
+    with open_checkpointer(tmp_path / "scout.sqlite3") as checkpoint:
+        graph = build_graph(_Model(), source, checkpoint, today=lambda: _TODAY, target=2)
+        graph.invoke({"request": {"role": role, "location": "Austin"}}, config)
+        completed = graph.invoke(Command(resume={"action": "approve"}), config)
+    final = MarketBrief.model_validate(completed["brief"])
+    assert {item.title for item in final.evidence} == set(titles[:2])
+    assert [attempt.added for attempt in final.run_notes.attempts] == [1, 1]
+    first, second = final.run_notes.attempts
+    assert first.query.titles == [role]
+    assert set(second.query.titles) == set(titles[:2])
+
+
+def test_state_exposes_nested_domain_contracts_and_rejects_invalid_checkpoint_records() -> None:
+    schema = ScoutState.model_json_schema()
+    properties = schema["properties"]
+    assert properties["request"]["$ref"] == "#/$defs/HiringRequest"
+    assert properties["postings"]["items"]["$ref"] == "#/$defs/Posting"
+    assert properties["attempts"]["items"]["$ref"] == "#/$defs/SearchAttempt"
+    assert properties["batch_results"]["additionalProperties"]["$ref"] == "#/$defs/_BatchResult"
+    with pytest.raises(ValidationError) as caught:
+        ScoutState.model_validate(
+            {"request": {}, "batch_results": {"0": {"observations": [{}], "caveat": None}}}
+        )
+    assert ("batch_results", "0", "observations", 0, "posting_id") in {
+        e["loc"] for e in caught.value.errors()
+    }

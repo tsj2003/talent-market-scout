@@ -59,6 +59,11 @@ def test_clear_request_renders_evidence_and_downloads(
         evidence_link.click()
         expect(page.get_by_role("heading", name="Source postings")).to_be_focused()
         expect(page.locator("#source-postings a").first).to_be_visible()
+        source = page.locator("#source-postings > li").first
+        expect(source).to_contain_text("USD 120,000–170,000 per year")
+        source.get_by_text("Counted skills and source quotes").click()
+        expect(source.locator(".source-skills p").first).to_be_visible()
+        expect(source.locator(".source-skills")).to_contain_text("Python")
         expect(page.get_by_role("button", name="Show all postings")).to_be_visible()
         page.get_by_role("button", name="Show all postings").click()
         expect(page.get_by_role("button", name="Show all postings")).to_be_hidden()
@@ -143,6 +148,8 @@ def test_ambiguous_request_survives_reload_and_resumes_on_mobile(app_url: str, c
         approval.locator("summary").click()
         expect(approval.get_by_text("14 days ending 2026-12-12")).to_be_visible()
         expect(page.locator("#notes")).to_contain_text("5 relevant postings")
+        expect(page.locator("#outlook-grade")).to_have_text("Insufficient posting evidence")
+        expect(page.locator("#outlook-reason")).to_contain_text("at least 10 postings from two employers")
         with second_tab.expect_response("**/approve") as stale:
             second_tab.get_by_role("button", name="Approve and search").click()
         assert stale.value.status == 409

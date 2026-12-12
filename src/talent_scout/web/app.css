@@ -486,6 +486,9 @@ main { padding-block: 36px 56px; }
 .source-list li { max-width: 100%; padding-block: 8px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
 .source-list a { display: inline-grid; min-height: 44px; align-items: center; padding-block: 4px; font-weight: 650; }
 .source-meta { display: block; color: var(--muted); font-size: .86rem; }
+.source-skills { margin-top: .35rem; font-size: .86rem; }
+.source-skills summary { cursor: pointer; }
+.source-skills p { margin: .3rem 0 .3rem 1rem; }
 
 @media (max-width: 922px) {
   #findings { grid-template-columns: 1fr; }

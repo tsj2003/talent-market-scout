@@ -1,13 +1,12 @@
 """Compute auditable market metrics from normalized job postings."""
 
-import re
-from collections import Counter, defaultdict
-from collections.abc import Iterable
+from collections import Counter
 from datetime import UTC, datetime, timedelta
-from functools import lru_cache
-from math import floor
 
+from .compensation import comparable_base_pay
+from .intake import geography
 from .schemas import (
+    AnnualBasePay,
     Clarification,
     CountedName,
     Evidence,
@@ -17,7 +16,6 @@ from .schemas import (
     MarketMetrics,
     Outlook,
     PayBand,
-    Period,
     PlanApproval,
     Posting,
     Recommendations,
@@ -25,147 +23,27 @@ from .schemas import (
     SearchAttempt,
     SkillObservation,
 )
-
-_ALIAS_GROUPS = {
-    "PostgreSQL": ("PostgreSQL", "Postgres"),
-    "JavaScript": ("JavaScript", "JS", "ECMAScript"),
-    "TypeScript": ("TypeScript",),
-    "Node.js": ("Node.js", "NodeJS"),
-    "React": ("React", "React.js", "ReactJS"),
-    "Python": ("Python",),
-    "Go": ("Golang", "Go language"),
-    "Rust": ("Rust",),
-    "Java": ("Java",),
-    "C++": ("C++",),
-    "C#": ("C#",),
-    "SQL": ("SQL",),
-    "MySQL": ("MySQL",),
-    "Redis": ("Redis",),
-    "Kubernetes": ("Kubernetes", "K8s"),
-    "Docker": ("Docker",),
-    "AWS": ("AWS", "Amazon Web Services"),
-    "Azure": ("Azure", "Microsoft Azure"),
-    "Google Cloud": ("Google Cloud", "GCP"),
-    "Terraform": ("Terraform",),
-    "CI/CD": ("CI/CD", "continuous integration", "continuous delivery"),
-    "REST APIs": ("REST API", "REST APIs", "RESTful APIs"),
-    "GraphQL": ("GraphQL",),
-    "Distributed systems": ("distributed systems",),
-    "System design": ("system design",),
-    "Data modeling": ("data modeling", "data modelling"),
-    "Machine learning": ("machine learning",),
-    "PyTorch": ("PyTorch",),
-    "LLMs": ("LLMs", "large language models"),
-    "Snowflake": ("Snowflake",),
-    "BigQuery": ("BigQuery",),
-    "dbt": ("dbt",),
-    "Tableau": ("Tableau",),
-    "Power BI": ("Power BI",),
-    "Excel": ("Microsoft Excel",),
-    "Apache Spark": ("Apache Spark", "PySpark"),
-    "ETL": ("ETL", "ELT"),
-    "Airflow": ("Airflow",),
-    "Figma": ("Figma",),
-    "Accessibility": ("accessibility", "WCAG"),
-    "A/B testing": ("A/B testing",),
-    "Data analysis": ("data analysis", "data analytics"),
-}
-_BY_ALIAS = {alias.casefold(): name for name, aliases in _ALIAS_GROUPS.items() for alias in aliases}
-_ANNUAL: dict[Period, int] = {"hour": 2080, "day": 260, "week": 52, "month": 12, "year": 1}
+from .skills import evidence_by_post
+from .skills import skills_by_post as skills_by_post
 
 
 def _tidy(value: str) -> str:
     return " ".join(value.split()).casefold()
 
 
-@lru_cache(maxsize=1024)
-def _word(term: str) -> re.Pattern[str]:
-    return re.compile(rf"(?<![\w]){re.escape(term.casefold())}(?![\w])")
+def _pay_by_post(postings: list[Posting], currency: str, location: str) -> dict[str, AnnualBasePay]:
+    return {
+        posting.id: pay
+        for posting in postings
+        if (pay := comparable_base_pay(posting, currency, location)) is not None
+    }
 
 
-_NEGATED_PREFIX = re.compile(r"(?:no|without)(?:\s+(?:prior|experience|knowledge|with|of|in)){0,4}\s+$")
-_NEGATED_SUFFIX = re.compile(
-    r"^\s+(?:(?:experience|knowledge)\s+)?(?:(?:is|are)\s+)?not\s+(?:required|necessary|needed|mandatory)"
-)
-
-
-def _skill_present(text: str, term: str) -> bool:
-    return any(
-        not _NEGATED_PREFIX.search(text[max(0, match.start() - 45) : match.start()])
-        and not _NEGATED_SUFFIX.search(text[match.end() : match.end() + 45])
-        for match in _word(term).finditer(text)
-    )
-
-
-def skills_by_post(
-    postings: Iterable[Posting], observations: Iterable[SkillObservation]
-) -> dict[str, set[str]]:
-    source_text = {posting.id: _tidy(posting.description) for posting in postings}
-    skills: dict[str, set[str]] = {posting_id: set() for posting_id in source_text}
-
-    additional: dict[str, dict[str, str]] = defaultdict(dict)
-    for observation in observations:
-        description = source_text.get(observation.posting_id, "")
-        for mention in observation.skills:
-            quote = _tidy(mention.quote)
-            name = " ".join(mention.skill.split()).strip(".,:;")
-            normalized = _tidy(name)
-            aliases = _ALIAS_GROUPS.get(_BY_ALIAS.get(normalized, ""), (normalized,))
-            if (
-                len(quote) < 5
-                or quote not in description
-                or len(normalized) < 2
-                or not any(letter.isalpha() for letter in normalized)
-                or not any(_skill_present(quote, alias) for alias in aliases)
-            ):
-                continue
-            canonical = _BY_ALIAS.get(normalized, name)
-            additional[canonical.casefold()][observation.posting_id] = canonical
-    for variants in additional.values():
-        canonical = min(variants.values(), key=lambda item: (item.casefold(), item))
-        for posting_id in variants:
-            skills[posting_id].add(canonical)
-    for posting_id, terms in skills.items():
-        if not terms:
-            terms.update(
-                name
-                for name, aliases in _ALIAS_GROUPS.items()
-                if any(_skill_present(source_text[posting_id], alias) for alias in aliases)
-            )
-    return skills
-
-
-def _percentile(values: list[float], quantile: float) -> float:
-    index = (len(values) - 1) * quantile
-    lower = floor(index)
-    upper = min(lower + 1, len(values) - 1)
-    return round(values[lower] + (values[upper] - values[lower]) * (index - lower), 2)
-
-
-def pay_statistics(postings: list[Posting], currency: str) -> tuple[PayBand | None, list[str]]:
-    ranges: dict[str, tuple[float, float]] = {}
-    for posting in postings:
-        bands = [salary for salary in posting.salaries if salary.currency == currency]
-        if bands:
-            ranges[posting.id] = (
-                min(band.minimum * _ANNUAL[band.period] for band in bands),
-                max(band.maximum * _ANNUAL[band.period] for band in bands),
-            )
-    if not ranges:
-        return None, []
-    values = sorted((lower + upper) / 2 for lower, upper in ranges.values())
-    return (
-        PayBand(
-            currency=currency,
-            min=min(lower for lower, _ in ranges.values()),
-            p25=max(0.01, _percentile(values, 0.25)),
-            median=max(0.01, _percentile(values, 0.50)),
-            p75=max(0.01, _percentile(values, 0.75)),
-            max=max(upper for _, upper in ranges.values()),
-            observations=len(values),
-        ),
-        list(ranges),
-    )
+def pay_statistics(
+    postings: list[Posting], currency: str, location: str = ""
+) -> tuple[PayBand | None, list[str]]:
+    ranges = _pay_by_post(postings, currency, location)
+    return PayBand.from_sources(currency, ranges.values()), list(ranges)
 
 
 def _rank(counts: Counter[str], limit: int) -> list[CountedName]:
@@ -226,10 +104,14 @@ def create_brief(
         for posting in postings
     )
     disclosed = sum(bool(posting.salaries) for posting in postings)
-    pay, pay_ids = pay_statistics(postings, request.currency)
-    extracted = skills_by_post(postings, observations)
+    pay_location = attempts[0].query.location if attempts else geography(request.location)
+    pay_ranges = _pay_by_post(postings, request.currency, pay_location)
+    pay = PayBand.from_sources(request.currency, pay_ranges.values())
+    pay_ids = list(pay_ranges)
+    evidence = evidence_by_post(postings, observations)
+    extracted = {key: {mention.skill for mention in mentions} for key, mentions in evidence.items()}
     skills = _rank(Counter(skill for found in extracted.values() for skill in found), 10)
-    skill_ids = [posting_id for posting_id, found in extracted.items() if found]
+    skill_ids = [posting_id for posting_id, found in extracted.items() if skills and skills[0].name in found]
     employer_ranks = _rank(employers, 6)
     source_issues = sum(len(attempt.issues) for attempt in attempts)
     target = attempts[0].query.target if attempts else 30
@@ -256,28 +138,33 @@ def create_brief(
         if skills
         else "The retrieved descriptions contain too little verifiable skill evidence to rank requirements."
     )
-    if strong_scope and recent >= 45 and len(employers) >= 6:
+    abstention = Outlook.insufficient(count, len(employers))
+    if abstention is not None:
+        outlook = abstention
+    elif strong_scope and recent >= 45 and len(employers) >= 6:
         outlook = Outlook(
             level="Hard to fill",
+            evidence_status="supported",
             reason=f"{recent} recent openings across a broad employer sample indicate strong demand.",
         )
     elif count >= 15 and recent <= 5 and board_count >= 4 and source_issues == 0:
         outlook = Outlook(
             level="Favourable",
+            evidence_status="supported",
             reason=f"Only {recent} openings were recent across the boards checked, suggesting less immediate competition.",
         )
     else:
         reason = f"{recent} recent postings indicate ongoing demand in the boards checked."
         if count < target or source_issues:
             reason = f"The {count}-posting sample supports a cautious baseline until local supply and broader demand are known."
-        outlook = Outlook(level="Competitive", reason=reason)
+        outlook = Outlook(level="Competitive", reason=reason, evidence_status="supported")
     notes = [
         *assumptions,
         "Volume covers the configured public job boards and search window.",
         "Publication dates reflect the source's latest publication and can include reposts.",
         "Annualization uses 2,080 hours, 260 work days, 52 weeks, and 12 months. Percentiles use one range midpoint per posting.",
-        "Pay disclosure counts parseable structured base pay in any currency. Comparable figures use the requested currency. Currency conversion is excluded. Multiple bands in the same currency are combined across published tiers.",
-        "Skill counts prefer source-grounded model extraction. Postings without usable model evidence use a limited dictionary of visible skill mentions.",
+        "Pay disclosure counts structured base pay in any currency. Comparisons use the most specific applicable range in the requested currency. Ambiguous tiers, other markets and other currencies are excluded.",
+        "Skill counts combine verified model proposals with a curated vocabulary. Each counted skill links to a qualification or duty excerpt and counts once per posting.",
         "Hiring outlook uses observed job demand as a proxy. Candidate supply, applicants, and time-to-hire are unavailable.",
     ]
     if count < target:
@@ -295,6 +182,7 @@ def create_brief(
         summary=(
             f"The search found {matched} matching openings for {title} in {location} across the boards checked. "
             f"Of {count} analyzed postings, {recent} were published in the last 30 days."
+            + (" Insufficient posting evidence to grade hiring conditions." if abstention else "")
         ),
         insights=[
             _insight("demand", "Demand and volume", demand + employer_hint, ids, count, strong_scope),
@@ -324,7 +212,10 @@ def create_brief(
                 employer=post.employer,
                 url=post.url,
                 location=post.location,
+                skill_evidence=evidence[post.id],
                 published_at=post.published_at,
+                annual_base_pay=pay_ranges.get(post.id),
+                structured_pay_disclosed=bool(post.salaries),
             )
             for post in postings
         ],

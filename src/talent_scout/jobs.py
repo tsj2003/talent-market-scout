@@ -7,14 +7,12 @@ import re
 import socket
 import ssl
 import tempfile
-import unicodedata
 import zlib
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from http.client import HTTPException, HTTPResponse, HTTPSConnection
 from ipaddress import ip_address
-from itertools import pairwise
 from pathlib import Path
 from time import monotonic
 from typing import Literal, Protocol, cast
@@ -22,6 +20,14 @@ from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict, ValidationError
 
+from .geography import (
+    LOCATION_MODE,
+    location_key,
+    location_scope,
+    place_components,
+    replace_aliases,
+    text_key,
+)
 from .privacy import mask_text
 from .schemas import Posting, Salary, SearchQuery, SearchResult, SourceIssue
 
@@ -54,32 +60,6 @@ _PERIODS: dict[str, Literal["hour", "day", "week", "month", "year"]] = {
     "1 MONTH": "month",
     "1 YEAR": "year",
 }
-_LOCATION_ALIASES = {
-    "bangalore": "bengaluru",
-    "bombay": "mumbai",
-    "delhi ncr": "delhi",
-    "new delhi": "delhi",
-    "gurgaon": "gurugram",
-    "sf": "san francisco",
-    "nyc": "new york city",
-    "san francisco bay area": "san francisco",
-    "san fransisco": "san francisco",
-    "tx": "texas",
-    "ny": "new york",
-    "ca": "california",
-    "wa": "washington",
-    "u s a": "united states",
-    "usa": "united states",
-    "us": "united states",
-    "u s": "united states",
-    "united states of america": "united states",
-    "u k": "united kingdom",
-    "uk": "united kingdom",
-    "great britain": "united kingdom",
-    "eu": "european union",
-    "u a e": "united arab emirates",
-    "uae": "united arab emirates",
-}
 _SENIORITY_ALIASES = {
     "entry": "junior",
     "entry level": "junior",
@@ -92,9 +72,6 @@ _SENIORITY_ALIASES = {
 _TITLE_ALIASES = {"jr": "junior", "sr": "senior", "swe": "software engineer"}
 _GLOBAL_LOCATIONS = frozenset({"global", "worldwide", "anywhere", "anywhere in the world"})
 _NO_LOCATION_FILTER = _GLOBAL_LOCATIONS | {"any", "all locations"}
-_LOCATION_SEPARATOR = re.compile(r"[,()/|]|\s+[–—-]\s+")
-_LOCATION_MODE = re.compile(r"\b(?:remote|hybrid|on[ -]?site)\b", re.IGNORECASE)
-_LOCATION_QUALIFIERS = {"hq", "headquarters", "office"}
 _EXPLICIT_LEVELS = frozenset(
     {
         "junior",
@@ -263,6 +240,13 @@ def _text(value: object, length: int) -> str:
     return mask_text(" ".join(visible.split()))[:length]
 
 
+def _description(value: object) -> str:
+    if not isinstance(value, str):
+        return ""
+    clean = mask_text(value[:32_000])
+    return "\n".join(line for raw in clean.splitlines() if (line := " ".join(raw.split())))[:8000]
+
+
 def _job_url(board: str, value: object) -> tuple[str, str] | None:
     if not isinstance(value, str) or len(value) > 2048 or not value.isprintable():
         return None
@@ -277,42 +261,6 @@ def _job_url(board: str, value: object) -> tuple[str, str] | None:
         return None
     job_id = parts[2].lower()
     return f"ashby:{board}:{job_id}", f"https://{_JOB_HOST}/{board}/{job_id}"
-
-
-def _key(value: str) -> str:
-    text = unicodedata.normalize("NFKD", value.casefold())
-    return " ".join(re.findall(r"[^\W_]+", "".join(char for char in text if not unicodedata.combining(char))))
-
-
-def _alias(value: str, aliases: dict[str, str]) -> str:
-    pattern = r"\b(?:" + "|".join(re.escape(key) for key in sorted(aliases, key=len, reverse=True)) + r")\b"
-    return re.sub(pattern, lambda match: aliases[match[0]], value)
-
-
-def _location_key(value: str) -> str:
-    return _alias(_key(value), _LOCATION_ALIASES)
-
-
-def _place_components(value: str) -> tuple[str, ...]:
-    return tuple(
-        place
-        for label in _LOCATION_SEPARATOR.split(_LOCATION_MODE.sub("", value))
-        if (place := _location_key(label)) and place not in _LOCATION_QUALIFIERS
-    )
-
-
-def _location_scope(label: str) -> set[str]:
-    places = _place_components(label)
-    scope = set(places)
-    # Ashby boards commonly use just “New York” as their leading city label.
-    if places and places[0] == "new york":
-        scope.add("new york city")
-    if "new york city" in scope or "new york state" in scope:
-        scope.add("new york")
-    # Accept address queries without commas using complete adjacent components.
-    scope.update(" ".join(pair) for pair in pairwise(places))
-    scope.update(" ".join(triple) for triple in zip(places, places[1:], places[2:], strict=False))
-    return scope
 
 
 def _published(value: object) -> date | None:
@@ -335,14 +283,14 @@ def _location_parts(raw: dict[str, object]) -> str:
         _text(address.get("addressRegion"), 60),
         _text(address.get("addressCountry"), 60),
     ):
-        key = _location_key(field)
-        seen = f" {_location_key(' '.join(entries))} "
+        key = location_key(field)
+        seen = f" {location_key(' '.join(entries))} "
         if key and f" {key} " not in seen:
             entries.append(field.replace(";", ","))
     return ", ".join(entries)
 
 
-def _pay_component(raw: object) -> Salary | None:
+def _pay_component(raw: object, tier: str = "") -> Salary | None:
     component = _object(raw)
     if component.get("compensationType") != "Salary":
         return None
@@ -363,7 +311,11 @@ def _pay_component(raw: object) -> Salary | None:
         return None
     try:
         return Salary(
-            minimum=float(minimum), maximum=float(maximum), currency=currency, period=_PERIODS[interval]
+            minimum=float(minimum),
+            maximum=float(maximum),
+            currency=currency,
+            period=_PERIODS[interval],
+            tier=tier,
         )
     except ValidationError:
         return None
@@ -372,16 +324,28 @@ def _pay_component(raw: object) -> Salary | None:
 def _salaries(raw: object) -> list[Salary]:
     compensation = _object(raw)
     tiers = _array(compensation.get("compensationTiers"))
-    tier_components = [component for tier in tiers for component in _array(_object(tier).get("components"))]
-    pay = [salary for component in tier_components if (salary := _pay_component(component)) is not None]
-    if not pay:
+    pay: list[Salary] = []
+    has_tier_salary = False
+    for raw_tier in tiers:
+        tier = _object(raw_tier)
+        label = _text(tier.get("title"), 300)
+        for component in _array(tier.get("components")):
+            if _object(component).get("compensationType") == "Salary":
+                has_tier_salary = True
+                if not re.search(
+                    r"\b(?:OTE|on[ -]target earnings|total compensation|total cash)\b", label, re.I
+                ):
+                    if salary := _pay_component(component, label):
+                        pay.append(salary)
+    if not has_tier_salary:
         pay = [
             salary
             for component in _array(compensation.get("summaryComponents"))
             if (salary := _pay_component(component)) is not None
         ]
-    unique = {(salary.currency, salary.period, salary.minimum, salary.maximum): salary for salary in pay}
-    return [unique[details] for details in sorted(unique)[:30]]
+    unique = {(band.currency, band.period, band.minimum, band.maximum, band.tier): band for band in pay}
+    # A partial tier table can make the wrong local rate appear unambiguous.
+    return [unique[details] for details in sorted(unique)] if len(unique) <= 30 else []
 
 
 def _posting(raw: dict[str, object], board: str) -> Posting | None:
@@ -392,7 +356,7 @@ def _posting(raw: dict[str, object], board: str) -> Posting | None:
     locations = [_location_parts(raw)]
     locations.extend(_location_parts(_object(item)) for item in _array(raw.get("secondaryLocations"))[:12])
     location = "; ".join(dict.fromkeys(item for item in locations if item))[:400]
-    workplace = _WORKPLACES.get(_key(_text(raw.get("workplaceType"), 20)), "unknown")
+    workplace = _WORKPLACES.get(text_key(_text(raw.get("workplaceType"), 20)), "unknown")
     return Posting(
         id=link[0],
         title=title,
@@ -401,7 +365,7 @@ def _posting(raw: dict[str, object], board: str) -> Posting | None:
         workplace=workplace,
         published_at=_published(raw.get("publishedAt")),
         url=link[1],
-        description=_text(raw.get("descriptionPlain"), 2200),
+        description=_description(raw.get("descriptionPlain")),
         salaries=_salaries(raw.get("compensation")),
         board=board,
     )
@@ -432,7 +396,7 @@ def _normalize(payload: object, board: str) -> _Board:
 
 
 def _title_matches(posting: Posting, titles: tuple[str, ...], seniority: str) -> bool:
-    title = _alias(_key(posting.title), _TITLE_ALIASES)
+    title = replace_aliases(text_key(posting.title), _TITLE_ALIASES)
     if not any(f" {variant} " in f" {title} " for variant in titles):
         return False
     level = _SENIORITY_ALIASES.get(seniority, seniority)
@@ -446,16 +410,16 @@ def _title_matches(posting: Posting, titles: tuple[str, ...], seniority: str) ->
 
 
 def _location_matches(posting: Posting, query: SearchQuery) -> bool:
-    marker = _LOCATION_MODE.search(query.location)
-    requested_mode = _key(marker[0]).replace(" ", "") if marker else ""
+    marker = LOCATION_MODE.search(query.location)
+    requested_mode = text_key(marker[0]).replace(" ", "") if marker else ""
     if (query.work_mode != "any" and posting.workplace != query.work_mode) or (
         requested_mode and posting.workplace != requested_mode
     ):
         return False
-    requested = set(_place_components(query.location))
+    requested = set(place_components(query.location))
     if not requested or requested <= _NO_LOCATION_FILTER:
         return True
-    placings = (_location_scope(location) for location in posting.location.split(";"))
+    placings = (location_scope(location) for location in posting.location.split(";"))
     return any(
         requested <= actual or (posting.workplace == "remote" and bool(actual & _GLOBAL_LOCATIONS))
         for actual in placings
@@ -478,8 +442,8 @@ def _deduplicate(postings: list[Posting]) -> list[Posting]:
         ),
     )
     for posting in ordered:
-        locations = tuple(sorted({_location_key(location) for location in posting.location.split(";")}))
-        role = (_key(posting.employer), _key(posting.title), posting.workplace, locations)
+        locations = tuple(sorted({location_key(location) for location in posting.location.split(";")}))
+        role = (text_key(posting.employer), text_key(posting.title), posting.workplace, locations)
         if posting.url not in by_url and role not in by_role:
             selected.append(posting)
             by_url.add(posting.url)
@@ -518,7 +482,9 @@ def _load_capture(path: Path) -> _Capture:
     for posting in capture.postings:
         posting.title = _text(posting.title, 180)
         posting.location = _text(posting.location, 400)
-        posting.description = _text(posting.description, 2200)
+        posting.description = _description(posting.description)
+        for band in posting.salaries:
+            band.tier = _text(band.tier, 300)
         if not posting.title or not posting.location:
             raise _BoardError("snapshot_invalid")
     return capture
@@ -629,8 +595,10 @@ class AshbySource:
 
     def search(self, query: SearchQuery) -> SearchResult:
         source = self._all()
-        titles = tuple(variant for title in query.titles if (variant := _alias(_key(title), _TITLE_ALIASES)))
-        seniority = _key(query.seniority)
+        titles = tuple(
+            variant for title in query.titles if (variant := replace_aliases(text_key(title), _TITLE_ALIASES))
+        )
+        seniority = text_key(query.seniority)
         first_date = query.as_of - timedelta(days=min(query.days - 1, query.as_of.toordinal() - 1))
         matches = [
             posting

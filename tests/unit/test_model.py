@@ -123,3 +123,50 @@ def test_bound_model_json_envelope_uses_the_bound_tool_schema(
     assert isinstance(format_schema, dict)
     assert format_schema["properties"]["name"]["enum"] == ["jobs"]
     assert format_schema["properties"]["arguments"]["required"] == ["option"]
+
+
+def test_retry_preserves_valid_sibling_observations_from_both_attempts(
+    transport: tuple[list[bytes], list[dict[str, object]]],
+) -> None:
+    from talent_scout.graph import _BatchOutput
+
+    responses, requests = transport
+    failed = {"skill": "Inference", "quote": "one two three four five six seven eight nine ten"}
+    for pid, good in [
+        ("first", {"skill": "Python", "quote": "Develop models using Python."}),
+        ("second", {"skill": "Rust", "quote": "Develop services using Rust."}),
+    ]:
+        payload = {"observations": [{"posting_id": pid, "skills": [good, failed]}]}
+        responses.append(json.dumps({"message": {"content": json.dumps(payload)}}).encode())
+    result = OllamaModel("qwen3:4b").structured(_BatchOutput, system="Extract", data=[])
+    assert len(requests) == 2 and result.recovered
+    assert {row.posting_id: [item.skill for item in row.skills] for row in result.observations} == {
+        "first": ["Python"],
+        "second": ["Rust"],
+    }
+
+
+def test_malformed_attempt_recovers_short_citation_from_that_posting_only(
+    transport: tuple[list[bytes], list[dict[str, object]]],
+) -> None:
+    from talent_scout.graph import _BatchOutput, _ground_skills
+
+    text = "Qualifications:\nDemonstrate fluency in Portuguese when interpreting court proceedings."
+    docs = [{"id": "listing", "description": text}, {"id": "other", "description": "Manage external audits."}]
+    responses, requests = transport
+    rows = [
+        {"posting_id": pid, "skills": [{"skill": "Portuguese fluency", "quote": "in Portuguese"}]}
+        for pid in ("listing", "other")
+    ]
+    responses.extend(
+        [
+            json.dumps({"message": {"content": json.dumps({"observations": rows})}}).encode(),
+            b'{"message":{"content":"bad"}}',
+        ]
+    )
+    result = OllamaModel("qwen3:4b").structured(_BatchOutput, system="Extract", data=docs)
+    assert result.recovered and len(requests) == 2
+    assert [r.posting_id for r in result.observations] == ["listing"]
+    grounded = _ground_skills(result.observations, {"listing": text, "other": "Manage external audits."})
+    assert grounded[0].skills[0].skill == "Portuguese fluency"
+    assert grounded[0].skills[0].quote in text and 3 <= len(grounded[0].skills[0].quote.split()) <= 8

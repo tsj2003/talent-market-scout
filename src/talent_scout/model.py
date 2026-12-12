@@ -2,10 +2,11 @@
 
 import json
 import re
+from abc import ABC, abstractmethod
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from http.client import HTTPConnection, HTTPException
-from typing import Protocol, TypeVar, cast
+from typing import Protocol, Self, TypeVar, cast
 
 from langchain_core.messages import AIMessage, ToolCall
 from langchain_core.tools import BaseTool
@@ -15,6 +16,14 @@ from pydantic import BaseModel, Field, ValidationError
 Output = TypeVar("Output", bound=BaseModel)
 _MAX_RESPONSE_BYTES = 1024 * 1024
 _LOCAL_NAME = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9._-]{0,79}(?::[a-zA-Z0-9][a-zA-Z0-9._-]{0,79})?")
+
+
+class RecoverableResponse(BaseModel, ABC):
+    """A structured batch whose independently valid observations can survive a malformed sibling."""
+
+    @classmethod
+    @abstractmethod
+    def recover(cls, responses: Sequence[str], data: object) -> Self | None: ...
 
 
 class ModelError(RuntimeError):
@@ -117,19 +126,32 @@ class OllamaModel:
 
     def structured(self, schema: type[Output], *, system: str, data: object) -> Output:
         prompt = system + " Return compact JSON only. /no_think"
+        rejected: list[str] = []
         for _ in range(2):
             try:
-                response = self._chat(prompt, data, {"format": schema.model_json_schema()}, num_predict=950)
-                return schema.model_validate_json(response.content, strict=True)
+                response = self._chat(prompt, data, {"format": schema.model_json_schema()}, num_predict=1600)
+                result = schema.model_validate_json(response.content, strict=True)
+                if rejected and issubclass(schema, RecoverableResponse):
+                    recovered = schema.recover([response.content, *rejected], data)
+                    if isinstance(recovered, schema):
+                        return recovered
+                return result
             except ValidationError:
+                rejected.append(response.content)
                 prompt = (
                     system
                     + " Repair the previous invalid output. Return only JSON conforming to the schema. /no_think"
                 )
             except ModelError as error:
                 if error.code != "invalid_model_output":
+                    if rejected:
+                        break
                     raise
                 prompt = system + " Return only JSON conforming to the schema. /no_think"
+        if rejected and issubclass(schema, RecoverableResponse):
+            recovered = schema.recover(rejected, data)
+            if isinstance(recovered, schema):
+                return recovered
         raise ModelError("invalid_model_output")
 
     def _chat(

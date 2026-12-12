@@ -10,7 +10,9 @@
  * @typedef {{currency: string, period: string, min: number, max: number, p25: number,
  *   median: number, p75: number, observations: number}} PayBand
  * @typedef {{id: string, title: string, employer: string, url: string,
- *   location: string, published_at?: string | null}} Posting
+ *   location: string, published_at?: string | null,
+ *   annual_base_pay?: {minimum: number, maximum: number, currency: string, tier?: string}, structured_pay_disclosed?: boolean,
+ *   skill_evidence?: {skill: string, quote: string}[]}} Posting
  * @typedef {{key: string, title: string, finding: string, confidence: string,
  *   evidence_count: number, posting_ids: string[]}} Insight
  * @typedef {{name: string, count: number}} Ranking
@@ -19,7 +21,7 @@
  *   issues: {board: string, code: string}[]}} Attempt
  * @typedef {{request: HiringRequest, summary: string, insights: Insight[],
  *   recommendations: {job_title: string, salary_band: PayBand | null, lead_skills: string[]},
- *   outlook: {level: string, reason: string}, evidence: Posting[],
+ *   outlook: {level: string, reason: string, evidence_status?: 'supported'|'insufficient_evidence'}, evidence: Posting[],
  *   metrics: {postings: number, matching_postings?: number, posted_last_30: number, pay_disclosed: number,
  *     usable_pay: number, pay: PayBand | null, employers: Ranking[], skills: Ranking[]},
  *   run_notes: {clarifications: {question: Question, answer: string}[],
@@ -299,6 +301,21 @@ function renderSources(postings, insightTitle, open = false) {
     }
     const date = posting.published_at?.slice(0, 10);
     item.append(make("span", [posting.location, date].filter(Boolean).join(" · "), "source-meta"));
+    const pay = posting.annual_base_pay;
+    if (pay) {
+      const amount = formatRange(pay.minimum, pay.maximum, pay.currency);
+      item.append(make("span", [amount, pay.tier].filter(Boolean).join(" · "), "source-meta"));
+    } else if (posting.structured_pay_disclosed) {
+      item.append(make("span", "Base pay disclosed; no comparable range for this market and currency.", "source-meta"));
+    }
+    if (posting.skill_evidence?.length) {
+      const details = make("details", undefined, "source-skills");
+      details.append(make("summary", "Counted skills and source quotes"));
+      for (const { skill, quote } of posting.skill_evidence) {
+        details.append(make("p", `${skill} · “${quote}”`));
+      }
+      item.append(details);
+    }
     return item;
   }));
   byId("evidence-section").hidden = !postings.length;
@@ -434,7 +451,8 @@ function renderBrief(brief, id) {
   byId("brief-title").textContent = brief.request.role;
   byId("brief-location").textContent = brief.request.location;
   byId("brief-summary").textContent = brief.summary;
-  byId("outlook-grade").textContent = brief.outlook.level;
+  byId("outlook-grade").textContent = brief.outlook.evidence_status === "insufficient_evidence"
+    ? "Insufficient posting evidence" : brief.outlook.level;
   byId("outlook-reason").textContent = brief.outlook.reason;
   byId("download-json").setAttribute("href", `${runPath(id)}/brief.json`);
   byId("download-markdown").setAttribute("href", `${runPath(id)}/brief.md`);

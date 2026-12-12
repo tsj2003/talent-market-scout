@@ -19,7 +19,7 @@ def brief_markdown(brief: MarketBrief) -> str:
         "",
         _text(brief.summary),
         "",
-        f"**Hiring outlook · {brief.outlook.level}**",
+        f"**Hiring outlook · {brief.outlook.display_label}**",
         "",
         _text(brief.outlook.reason),
         "",
@@ -96,6 +96,23 @@ def brief_markdown(brief: MarketBrief) -> str:
         report += [
             f"{evidence_number[posting.id]}. [{label}]({url}) · {_text(posting.location)} · {reported}"
         ]
+        if pay_source := posting.annual_base_pay:
+            tier = f" · {_text(pay_source.tier)}" if pay_source.tier else ""
+            report.append(
+                f"   - Annual base pay · {pay_source.currency} {pay_source.minimum:,.2f}–"
+                f"{pay_source.maximum:,.2f}{tier}"
+            )
+        elif posting.structured_pay_disclosed:
+            report.append(
+                "   - Structured base pay disclosed. No comparable range for this market and currency."
+            )
     if not brief.evidence:
         report += ["The search returned zero matching postings."]
+    if any(item.skill_evidence for item in brief.evidence):
+        report += ["", "## Skill evidence", ""]
+        for posting in brief.evidence:
+            for mention in posting.skill_evidence or []:
+                report.append(
+                    f"- [{evidence_number[posting.id]}] {_text(mention.skill)} · “{_text(mention.quote)}”"
+                )
     return "\n".join(report) + "\n"

@@ -664,5 +664,163 @@
         "remarks": "Rigorous evaluation is an explicitly present competency but its name and short quote omit model/agent behavior, tasks, metrics or benchmarks required by the frozen label. Counting its context in the longer qualification would add one hit. The evidence sentence naming monitoring for Data analysis does not qualify as emitted monitoring. The three community-event/training expressions produce two distinct label hits."
       }
     }
+  },
+  "release_verification": {
+    "command": "make verify",
+    "checks": {
+      "workspace": {
+        "revision": "7633e2c",
+        "tests_passed": 127,
+        "pytest_seconds": 44.39
+      },
+      "public_clone": {
+        "revision": "37ff7d18115a1c6b12eea15e0b913191c641f8d8",
+        "tests_passed": 127,
+        "pytest_seconds": 48.79
+      }
+    },
+    "deployed_wheel_sha256": "67ae976b1f857f2f8cf3dc7bde67bbfb8e5e02678248523cc297969764a35871",
+    "public_hostname_preserved": true,
+    "browser_assets_match_wheel": true,
+    "pending_reviews_read_after_upgrade": 1,
+    "public_browser": {
+      "launcher": "https://tsjj-talent-market-scout.static.hf.space/",
+      "completed_workflows": 5,
+      "json_validated_and_markdown_reconciled": 5,
+      "original_regressions": [
+        {
+          "intake": "Data Analyst, Bangalore",
+          "approved_search": "Data Analyst, Bangalore",
+          "clarification_questions": 0,
+          "plan_action": "approve",
+          "currency": "INR",
+          "same_thread": true,
+          "lookback_days": [
+            21,
+            45,
+            75
+          ],
+          "matches_by_window": [
+            0,
+            0,
+            0
+          ],
+          "postings_analyzed": 0,
+          "comparable_pay_observations": 0,
+          "outlook_evidence_status": "insufficient_evidence",
+          "visible_label": "Insufficient posting evidence",
+          "json_compatibility_level": "Competitive",
+          "exported_skill_citations": 0,
+          "seconds_to_brief": 30.0
+        },
+        {
+          "intake": "Engineer, Texas",
+          "approved_search": "Software Engineer, Austin, Texas",
+          "clarification_questions": 2,
+          "plan_action": "edit",
+          "currency": "INR",
+          "same_thread": true,
+          "lookback_days": [
+            21,
+            45,
+            75
+          ],
+          "matches_by_window": [
+            0,
+            0,
+            0
+          ],
+          "postings_analyzed": 0,
+          "comparable_pay_observations": 0,
+          "outlook_evidence_status": "insufficient_evidence",
+          "visible_label": "Insufficient posting evidence",
+          "json_compatibility_level": "Competitive",
+          "exported_skill_citations": 0,
+          "seconds_to_brief": 21.7
+        },
+        {
+          "intake": "Product Designer, San Francisco",
+          "approved_search": "Product Designer, San Francisco",
+          "clarification_questions": 0,
+          "plan_action": "edit",
+          "currency": "USD",
+          "same_thread": true,
+          "lookback_days": [
+            21,
+            45,
+            75
+          ],
+          "matches_by_window": [
+            0,
+            4,
+            9
+          ],
+          "postings_analyzed": 6,
+          "comparable_pay_observations": 6,
+          "outlook_evidence_status": "insufficient_evidence",
+          "visible_label": "Insufficient posting evidence",
+          "json_compatibility_level": "Competitive",
+          "exported_skill_citations": 31,
+          "seconds_to_brief": 39.7
+        }
+      ],
+      "model_selected_searches_in_original_regressions": 9,
+      "boards_per_search_in_original_regressions": 8,
+      "source_issues_in_original_regressions": 0,
+      "cross_run_currency_check": {
+        "script": "scripts/verify_public.py",
+        "explicit_currency": "EUR",
+        "next_run_inherited_currency": true,
+        "fresh_profile_had_no_saved_preference": true,
+        "first_run_analyzed": 1,
+        "second_run_matches": 18,
+        "second_run_analyzed": 7,
+        "second_run_source": [
+          "ashby-live"
+        ],
+        "second_run_tool_choices": [
+          "model"
+        ],
+        "second_run_board_counts": [
+          8
+        ],
+        "second_run_source_issue_counts": [
+          0
+        ]
+      }
+    },
+    "checked_in_samples": {
+      "capture_sha256": "d3519e4013c20a0bbd100bbd0286bf47e1d4bdeb5f4f70ddaea918d27f23d796",
+      "captured_utc": "2026-12-12T18:51:02.492274Z",
+      "captured_postings": 1638,
+      "boards": [
+        "openai",
+        "ramp",
+        "notion",
+        "perplexity",
+        "ashby",
+        "cohere",
+        "replit",
+        "posthog"
+      ],
+      "workflows": {
+        "clear": {
+          "postings_analyzed": 12,
+          "comparable_pay_observations": 10,
+          "verbatim_skill_quotes": 98,
+          "model_selections_resolved_to_own_posting": 48,
+          "model_batch_warnings": 0,
+          "elapsed_seconds": 55.9
+        },
+        "clarified": {
+          "postings_analyzed": 12,
+          "comparable_pay_observations": 9,
+          "verbatim_skill_quotes": 99,
+          "model_selections_resolved_to_own_posting": 50,
+          "model_batch_warnings": 0,
+          "elapsed_seconds": 55.4
+        }
+      }
+    }
   }
 }

@@ -2,19 +2,23 @@
 
 ## December 13 public release
 
-Application revision `7633e2c` passed **127 tests** on macOS arm64 with Python 3.12.13. The suite ran under the loopback-only sandbox. Ruff lint and formatting, strict mypy, JavaScript syntax, the wheel and source distribution all passed. The packaged application contains all three browser assets. [Verification commands](README.md#verify) · [Published release](https://github.com/tsj2003/talent-market-scout/tree/7633e2c)
+Application revision `7633e2c` passed **127 tests** in 44.39 seconds on macOS arm64 with Python 3.12.13. A separate clone of the public repository at `37ff7d1`, which includes the final samples, passed the same **127 tests** in 48.79 seconds. Both ran `make verify` with the loopback-only test sandbox. Ruff lint and formatting, strict mypy on 36 source files, JavaScript syntax, the wheel and the source distribution all passed in both checkouts. The deployed wheel’s SHA-256 was `67ae976b1f857f2f8cf3dc7bde67bbfb8e5e02678248523cc297969764a35871`. Its three browser assets matched the deployed files. [Verification commands](README.md#verify) · [Public clone revision](https://github.com/tsj2003/talent-market-scout/tree/37ff7d1) · [Release measurements](evaluation/measurements.json)
 
 A separate AI reviewer scored the application **95/100**, following an 82-point baseline and a 93-point intermediate release. In a paired comparison of 13 real postings, selected-ability coverage improved from 15/40 to 20/40 and semantic precision held at 91.3%. All 59 model selections resolved to valid source options across all 13 postings. [Category scores and limitations](RUBRIC_EVALUATION.md) · [Per-post adjudication](evaluation/measurements.json)
 
 ## Public browser checks
 
-Three investigations started at the public launcher, paused for review, resumed on their original threads and downloaded both formats. Chromium reopened the same run URLs and checked the actual **Hiring outlook** heading. The JSON validated and the Markdown matched the application renderer. The three-window searches used the model-selected jobs tool nine times across eight live boards, with zero reported source issues. [Public launcher](https://tsjj-talent-market-scout.static.hf.space/)
+Chromium completed **five investigations** from the public launcher. Each downloaded brief passed Pydantic validation and its Markdown matched the application renderer. For the three original regressions, Chromium also reopened the completed run URLs and checked the **Hiring outlook** heading. Those searches used the model-selected jobs tool nine times across eight live boards, with zero reported source issues. [Public launcher](https://tsjj-talent-market-scout.static.hf.space/) · [Release measurements](evaluation/measurements.json)
 
 | Intake | Human review | Live evidence |
 | --- | --- | --- |
 | Data Analyst, Bangalore | Straight to plan approval, explicit INR | Zero matching postings across three windows. The visible brief abstained and omitted a salary band. |
 | Engineer, Texas | Two clarification questions, then an edit to the posting target | The thread inherited INR, searched Austin and found zero matches. The visible brief abstained. |
 | Product Designer, San Francisco | Straight to plan approval, USD and a target of six | Queries found 0, 4 and 9 matches. Six postings contributed comparable salaries. The visible outlook abstained below the ten-posting floor. |
+
+All three displayed **Insufficient posting evidence**. Their JSON exports set `outlook.evidence_status` to `insufficient_evidence`. The older three-value `outlook.level` field retains its `Competitive` default, so clients must check the status before displaying a grade.
+
+The other two investigations exercised currency memory. A reviewer specified EUR for Software Engineer in San Francisco and set a target of one posting. The next run, Engineer in California, inherited EUR without sending a currency field. The reviewer reloaded the clarification form, narrowed the search to Software Engineer in San Francisco, reloaded the plan, and changed the target to seven. It found 18 matches, analyzed seven and retained the same thread. A separate browser profile had no saved currency. [Public browser test](scripts/verify_public.py)
 
 The worker upgrade preserved the public hostname, its stored preferences and the pending plan review. The compatibility audit read 75 post-intake states across nine historical threads. Six replays from analysis or merge checkpoints finished with the model explicitly offline. A Quick Tunnel forwards the static launcher's visitors to a dedicated worker on the operator's Mac. The host needs to remain online and awake. [Operations](deploy/README.md)
 

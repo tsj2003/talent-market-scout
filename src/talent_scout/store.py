@@ -1,14 +1,40 @@
-"""Access persistent LangGraph checkpoints and serialize writes per run."""
+"""Persist LangGraph checkpoints and cross-thread preferences in SQLite."""
 
 import fcntl
 import os
 import sqlite3
-from collections.abc import Iterator
-from contextlib import contextmanager
+from collections.abc import Generator, Iterator
+from contextlib import closing, contextmanager
 from hashlib import sha256
 from pathlib import Path
 
 from langgraph.checkpoint.sqlite import SqliteSaver
+from langgraph.store.base import BaseStore
+from langgraph.store.sqlite import SqliteStore
+
+from .schemas import UserPreferences
+
+
+class AdmissionStore(SqliteStore):
+    """Use LangGraph's native Store operations in the caller's run-admission transaction."""
+
+    @contextmanager
+    def _cursor(self, *, transaction: bool = True) -> Generator[sqlite3.Cursor, None, None]:
+        # The pinned SqliteStore normally begins and commits a transaction per batch.
+        # This short-lived instance shares a connection owned by one admission thread;
+        # the outer transaction must commit or roll back both the preference and the run.
+        if not self.conn.in_transaction:
+            raise sqlite3.ProgrammingError("A run-admission transaction is required.")
+        with closing(self.conn.cursor()) as cursor:
+            yield cursor
+
+
+def read_preferences(store: BaseStore, namespace: tuple[str, ...]) -> UserPreferences:
+    try:
+        item = store.get(namespace, "preferences")
+        return UserPreferences.model_validate(item.value) if item is not None else UserPreferences()
+    except ValueError:
+        raise sqlite3.DatabaseError("Stored reviewer preferences could not be read.") from None
 
 
 @contextmanager

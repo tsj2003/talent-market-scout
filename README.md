@@ -34,6 +34,14 @@ Settings can come from environment variables or a local `.env` based on [the exa
 .venv/bin/talent-scout serve --as-of 2026-12-12
 ```
 
+## Remember a currency across runs
+
+Enter `EUR` in **Currency** and start an investigation. On your next investigation in the same browser, the form shows EUR as your saved currency. Leave the field blank to use it, or enter another three-letter code to replace it. A new browser profile starts with USD. The brief compares advertised pay in the selected currency and does no exchange-rate conversion.
+
+The app saves your selection in a SQLite-backed LangGraph Store. Each run keeps the currency it started with, even if you later change your preference or reopen the run after a worker restart. An anonymous, persistent browser cookie identifies the profile. Clearing the cookie, switching browser profiles, or opening a different deployment hostname starts a separate profile.
+
+API clients can opt into memory by requesting `GET /api/preferences` and keeping the returned cookie. The response contains `{"currency":null}` for a new profile. On `POST /api/runs`, an explicit `currency` sets the preference when the server accepts the run. Omitting the field inherits the last saved currency. Clients that send run requests without a cookie retain the original per-request behavior.
+
 ## Read the brief
 
 - The full match count is the largest individual deduplicated query result across the configured boards. Evidence links and analysis metrics cover the retained sample. Counts describe these boards and this time window.
@@ -52,7 +60,7 @@ make verify
 
 This runs pytest with plugin autoload disabled, Ruff lint and formatting checks, strict mypy, Node syntax checking, and wheel and source packaging. On macOS the tests run with a loopback-only sandbox. The tests exercise actual HTTP, LangGraph interrupts, SQLite, and Playwright using synthetic source records. Only `capture` and `serve --live` fetch public postings. Node is needed for the JavaScript check.
 
-To exercise the deployed workflow, run the following smoke test. It opens the public launcher in Chromium, completes both reviews, and validates the two downloads against the same Pydantic brief.
+To exercise the deployed workflow, run the following smoke test. It opens the public launcher in Chromium, completes two investigations, and checks that the second inherits the first run’s EUR preference. It verifies both reviews, both export formats and isolation from a fresh browser context.
 
 ```sh
 .venv/bin/python scripts/verify_public.py https://tsjj-talent-market-scout.static.hf.space/

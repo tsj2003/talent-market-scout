@@ -6,6 +6,8 @@ A typed LangGraph state carries the hiring request, questions and answers, propo
 
 LangGraph’s Send API distributes batches of up to six postings to three concurrent workers by default. Each worker asks the local model for posting IDs, skills and verbatim quotes. The graph checks the quotes and merges batch results by source position. Python calculates the reported demand, salary percentiles, skill counts and confidence labels from the evidence. JSON and Markdown come from the same validated brief.
 
+A SQLite-backed LangGraph Store remembers the reviewer’s currency across distinct threads. The service freezes the effective currency when it accepts a run. A later preference change affects future requests and preserves the meaning of existing compensation figures.
+
 ## Human review
 
 An ambiguous role or location triggers one or two focused questions. A vague answer can lead to another question. Every new run then pauses with its title variants, geography, work mode, seniority, initial lookback and target. The reviewer can approve the proposal or edit it before the first fetch. Planning freezes the reference date when it creates the proposal. The graph reuses it after approval, restart and any search expansion.

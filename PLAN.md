@@ -10,6 +10,7 @@ Build a hiring research workflow that can resume a reviewer’s decisions on the
 6. Expose intake, both pauses, polling, JSON and Markdown through the browser and HTTP API. Use revision checks, durable decisions and SQLite checkpoints for retries and restart recovery.
 7. Exercise both routes in Playwright. Verify concurrent fan-out, malformed replies, sparse and empty results, old checkpoints and more than 200 postings. Run the automated suite, type checks, lint and build before updating the traceability matrix.
 8. Deliver sample runs, a reviewer write-up, walkthrough and verification report. Verify any reviewer-facing deployment from its public origin.
+9. Persist currency in a reviewer-scoped LangGraph Store. Verify cross-run inheritance, changes, browser isolation, idempotent retries and recovery after a service restart.
 
 ## Dependency decisions
 

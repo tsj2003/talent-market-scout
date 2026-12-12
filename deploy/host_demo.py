@@ -126,6 +126,13 @@ def main() -> int:
     parser.add_argument("--port", default=18769, type=int)
     args = parser.parse_args()
     signal.signal(signal.SIGTERM, exit_on_signal)
+    restart_worker = False
+
+    def request_worker_restart(_signum: int, _frame: FrameType | None) -> None:
+        nonlocal restart_worker
+        restart_worker = True
+
+    signal.signal(signal.SIGHUP, request_worker_restart)
     os.umask(0o077)
     state = args.state.resolve()
     state.mkdir(parents=True, exist_ok=True)
@@ -149,13 +156,20 @@ def main() -> int:
             "SCOUT_TARGET": "12",
             "SCOUT_MODEL_TIMEOUT": "150",
         }
-        with child([args.app, "serve", "--live", "--port", str(args.port)], env=app_env) as app:
-            wait_for_app(origin, local, app)
-            (state / "origin").write_text(origin + "\n", encoding="ascii")
-            print(origin, flush=True)
-            publish(origin, args.space, args.hf)
-            while app.poll() is None and tunnel.poll() is None:
-                time.sleep(2)
+        published = False
+        while tunnel.poll() is None:
+            restart_worker = False
+            with child([args.app, "serve", "--live", "--port", str(args.port)], env=app_env) as app:
+                wait_for_app(origin, local, app)
+                if not published:
+                    (state / "origin").write_text(origin + "\n", encoding="ascii")
+                    print(origin, flush=True)
+                    publish(origin, args.space, args.hf)
+                    published = True
+                while app.poll() is None and tunnel.poll() is None and not restart_worker:
+                    time.sleep(2)
+            if not restart_worker:
+                break
     return 1
 
 

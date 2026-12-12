@@ -16,6 +16,7 @@ from typing import Annotated, Literal
 from uuid import uuid4
 
 from langchain_core.runnables import RunnableConfig
+from langgraph.store.sqlite import SqliteStore
 from langgraph.types import Command, StateSnapshot
 from pydantic import Field, field_validator
 
@@ -32,12 +33,14 @@ from .schemas import (
     Question,
     QuestionKey,
     SearchQuery,
+    UserPreferences,
 )
-from .store import lock_run, open_checkpointer
+from .store import AdmissionStore, lock_run, open_checkpointer, read_preferences
 
 _LOG = logging.getLogger(__name__)
 _RUN_ID = re.compile(r"^[a-f0-9]{32}$")
 _KEY = re.compile(r"^[A-Za-z0-9._-]{1,96}$")
+_PROFILE_ID = re.compile(r"[A-Za-z0-9_-]{1,128}")
 Status = Literal["running", "awaiting_input", "awaiting_plan", "completed", "failed"]
 
 
@@ -84,6 +87,12 @@ class ApiFailure(Exception):
 
 def _fingerprint(text: str) -> str:
     return sha256(text.encode()).hexdigest()
+
+
+def _namespace(profile_id: str) -> tuple[str, str]:
+    if not _PROFILE_ID.fullmatch(profile_id):
+        raise ApiFailure(400, "invalid_profile", "The reviewer profile identifier is invalid.")
+    return ("reviewers", _fingerprint(profile_id))
 
 
 def _event(event: str, run_id: str, code: str = "") -> None:
@@ -135,6 +144,15 @@ class Service:
                         PRIMARY KEY (run_id, version)
                     )
                 """)
+            memory_connection = sqlite3.connect(
+                self._db, timeout=10, isolation_level=None, check_same_thread=False
+            )
+            try:
+                self._memory = SqliteStore(memory_connection)
+                self._memory.setup()
+            except BaseException:
+                memory_connection.close()
+                raise
         self._executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="talent-scout")
 
     @contextmanager
@@ -148,6 +166,12 @@ class Service:
 
     def close(self) -> None:
         self._executor.shutdown(wait=True)
+        self._memory.conn.close()
+
+    def preferences(self, profile_id: str | None = None) -> UserPreferences:
+        if profile_id is None:
+            return UserPreferences()
+        return read_preferences(self._memory, _namespace(profile_id))
 
     def read(self, run_id: str) -> Run:
         if not _RUN_ID.fullmatch(run_id):
@@ -158,7 +182,7 @@ class Service:
             raise ApiFailure(404, "run_not_found", "The run does not exist.")
         return Run.model_validate_json(row[0])
 
-    def start(self, request: HiringRequest, key: str | None) -> Run:
+    def start(self, request: HiringRequest, key: str | None, *, profile_id: str | None = None) -> Run:
         if key is not None and not _KEY.fullmatch(key):
             raise ApiFailure(400, "invalid_idempotency_key", "Use a short ASCII idempotency key.")
         clean = HiringRequest.model_validate(
@@ -169,7 +193,14 @@ class Service:
                 "seniority": mask_text(request.seniority),
             }
         )
-        request_hash = _fingerprint(clean.model_dump_json())
+        namespace = _namespace(profile_id) if profile_id is not None else None
+        explicit_currency = "currency" in request.model_fields_set
+        # An omitted currency means "inherit". Replaying a key must recover the
+        # frozen run even if the profile's default changed after acceptance.
+        exclude = {"currency"} if namespace and not explicit_currency else set()
+        request_hash = _fingerprint(clean.model_dump_json(exclude=exclude))
+        if namespace and key is not None:
+            key = f"{namespace[1]}:{key}"
         with self._connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
             if key is not None:
@@ -186,6 +217,17 @@ class Service:
             active = connection.execute("SELECT count(*) FROM runs WHERE status = 'running'").fetchone()
             if active is not None and active[0] >= 8:
                 raise ApiFailure(429, "queue_full", "Wait for a current investigation to finish.")
+            if namespace:
+                store = AdmissionStore(connection)
+                if explicit_currency:
+                    try:
+                        store.put(
+                            namespace, "preferences", UserPreferences(currency=clean.currency).model_dump()
+                        )
+                    except ValueError:
+                        raise sqlite3.DatabaseError("Reviewer preferences could not be saved.") from None
+                elif currency := read_preferences(store, namespace).currency:
+                    clean = clean.model_copy(update={"currency": currency})
             run = Run(id=uuid4().hex, version=1, request=clean)
             connection.execute(
                 "INSERT INTO runs (id,status,payload,idempotency_key,request_hash) VALUES (?,?,?,?,?)",
@@ -330,7 +372,12 @@ class Service:
             try:
                 with open_checkpointer(self.checkpoints) as checkpointer:
                     graph = build_graph(
-                        self._model, self._source(), checkpointer, today=self._today, target=self._target
+                        self._model,
+                        self._source(),
+                        checkpointer,
+                        store=self._memory,
+                        today=self._today,
+                        target=self._target,
                     )
                     state = graph.get_state(config)
                     if not state.values:

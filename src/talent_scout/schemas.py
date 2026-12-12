@@ -22,6 +22,10 @@ class Contract(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
 
+class UserPreferences(Contract):
+    currency: Currency | None = None
+
+
 class HiringRequest(Contract):
     role: str = Field(default="", max_length=120)
     location: str = Field(default="", max_length=120)

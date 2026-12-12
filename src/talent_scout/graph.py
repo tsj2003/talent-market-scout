@@ -10,6 +10,7 @@ from langchain_core.tools import BaseTool, tool
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
+from langgraph.store.base import BaseStore
 from langgraph.types import Command, Overwrite, Send, interrupt
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
@@ -350,6 +351,7 @@ def build_graph[Version: (int, float, str)](
     source: JobSource,
     checkpointer: BaseCheckpointSaver[Version],
     *,
+    store: BaseStore | None = None,
     today: Callable[[], date] = _utc_today,
     target: int = 30,
 ) -> CompiledStateGraph[ScoutState, None, ScoutState, ScoutState]:
@@ -511,4 +513,4 @@ def build_graph[Version: (int, float, str)](
     graph.add_edge("analyse_batch", "merge_analysis")
     graph.add_edge("merge_analysis", "brief")
     graph.add_edge("brief", END)
-    return graph.compile(checkpointer=checkpointer).with_config({"max_concurrency": 3})
+    return graph.compile(checkpointer=checkpointer, store=store).with_config({"max_concurrency": 3})

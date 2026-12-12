@@ -3,6 +3,7 @@
 import json
 import sqlite3
 from concurrent.futures import ThreadPoolExecutor
+from http.cookies import SimpleCookie
 from threading import Thread
 from time import monotonic, sleep
 from typing import cast
@@ -219,6 +220,14 @@ def test_public_proxy_origin_validation(service: Service) -> None:
         url = f"http://127.0.0.1:{server.server_port}/api/runs"
         headers = {"Host": "scout.example.test", "Origin": origin}
         try:
+            with urlopen(
+                Request(url.removesuffix("/runs") + "/preferences", headers=headers), timeout=4
+            ) as response:
+                assert json.load(response) == {"currency": None}
+                cookie = SimpleCookie(response.headers["Set-Cookie"])["__Host-scout_profile"]
+                assert cookie["secure"] and cookie["httponly"]
+                assert cookie["path"] == "/" and not cookie["domain"]
+                assert cookie["samesite"] == "Lax" and int(cookie["max-age"]) > 0
             assert _call(url, {"role": "Engineer"}, headers)[0] == 202
             assert _call(url, {"role": "Engineer"}, headers | {"Origin": "https://bad.test"})[0] == 403
             assert _call(url, {"role": "Engineer"}, headers | {"Host": "unknown.test"})[0] == 403
@@ -226,3 +235,44 @@ def test_public_proxy_origin_validation(service: Service) -> None:
         finally:
             server.shutdown()
             thread.join(2)
+
+
+def test_profile_cookie_initialization_isolation_and_shared_run(app_url: str) -> None:
+    with urlopen(app_url, timeout=4) as response:
+        first = SimpleCookie(response.headers["Set-Cookie"])["scout_profile"]
+        assert first["httponly"] and first["samesite"] == "Lax" and int(first["max-age"]) > 0
+    preferences = f"{app_url}/api/preferences"
+    with urlopen(preferences, timeout=4) as response:
+        second = SimpleCookie(response.headers["Set-Cookie"])["scout_profile"]
+        assert json.load(response) == {"currency": None}
+    assert first.value != second.value
+    first_browser = {"Cookie": f"scout_profile={first.value}"}
+    second_browser = {"Cookie": f"scout_profile={second.value}"}
+    with urlopen(Request(app_url, headers=first_browser), timeout=4) as response:
+        assert "Set-Cookie" not in response.headers
+    base = f"{app_url}/api/runs"
+    status, initial = _call(
+        base, {"role": "Software Engineer", "location": "San Francisco", "currency": "cad"}, first_browser
+    )
+    assert status == 202 and first.value not in json.dumps(initial)
+    assert _call(preferences, headers=first_browser)[1] == {"currency": "CAD"}
+    assert _call(preferences, headers=second_browser)[1] == {"currency": None}
+    shared = f"{base}/{initial['id']}"
+    paused = _settled(shared)
+    assert _call(shared, headers=second_browser)[0] == 200
+    assert _call(f"{shared}/approve", {"version": paused.version}, second_browser)[0] == 202
+    final = _settled(shared)
+    assert final.brief and final.brief.request.currency == "CAD"
+    assert _call(preferences, headers=second_browser)[1] == {"currency": None}
+    assert _call(base, {"currency": "EURO"}, first_browser)[0] == 422
+    assert _call(base, {"currency": "EUR"}, first_browser | {"Origin": "https://other.test"})[0] == 403
+    assert _call(preferences, headers=first_browser)[1] == {"currency": "CAD"}
+    for cookie_header in (
+        "scout_profile=broken",
+        f"scout_profile={first.value}; scout_profile={second.value}",
+    ):
+        req = Request(preferences, headers={"Cookie": cookie_header})
+        with urlopen(req, timeout=4) as response:
+            replacement = SimpleCookie(response.headers["Set-Cookie"])["scout_profile"]
+            assert replacement.value not in {first.value, second.value}
+            assert json.load(response) == {"currency": None}

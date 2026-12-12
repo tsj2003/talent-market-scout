@@ -204,3 +204,119 @@ def test_failed_submission_keeps_request_and_can_be_retried(app_url: str, chromi
         assert idempotency_keys[0] and idempotency_keys[0] == idempotency_keys[1]
     finally:
         page.close()
+
+
+def test_currency_is_remembered_across_investigations_and_isolated_by_browser(
+    app_url: str, chromium: Browser, tmp_path: Path
+) -> None:
+    with chromium.new_context(accept_downloads=True) as profile, chromium.new_context() as guest:
+        page = profile.new_page()
+        page.goto(app_url)
+        page.get_by_role("textbox", name="Currency").fill("eur")
+        enter_request(page, "Software Engineer", "San Francisco")
+        expect(page.get_by_role("status")).to_have_text("Needs approval", timeout=15_000)
+        expect(page.locator("#request-summary")).to_contain_text("EUR")
+        first_id = parse_qs(urlsplit(page.url).query)["run"][0]
+
+        page.get_by_role("link", name="New investigation").click()
+        currency = page.get_by_role("textbox", name="Currency")
+        expect(currency).to_have_attribute("placeholder", "EUR")
+        expect(page.locator("#currency-help")).to_contain_text("Your saved currency is EUR")
+        page.reload()
+        expect(currency).to_have_attribute("placeholder", "EUR")
+        expect(currency).to_have_value("")
+        with page.expect_request("**/api/runs") as inherited:
+            enter_request(page, "Software Engineer", "San Francisco")
+        submitted = inherited.value.post_data_json
+        assert isinstance(submitted, dict) and "currency" not in submitted
+        expect(page.get_by_role("status")).to_have_text("Needs approval", timeout=15_000)
+        assert parse_qs(urlsplit(page.url).query)["run"][0] != first_id
+        page.get_by_role("button", name="Approve and search").click()
+        expect(page.get_by_role("status")).to_have_text("Complete", timeout=15_000)
+        with page.expect_download() as result:
+            page.get_by_role("link", name="JSON brief").click()
+        output = tmp_path / "inherited.json"
+        result.value.save_as(output)
+        brief = json.loads(output.read_bytes())
+        assert brief["request"]["currency"] == "EUR"
+        assert brief["metrics"]["pay"] is None  # These source postings quote only USD salaries.
+        completed_url = page.url
+
+        isolated = guest.new_page()
+        isolated.goto(app_url)
+        expect(isolated.get_by_role("textbox", name="Currency")).to_have_attribute("placeholder", "USD")
+        expect(isolated.locator("#currency-help")).to_contain_text("The default is USD")
+        enter_request(isolated, "Software Engineer", "San Francisco")
+        expect(isolated.get_by_role("status")).to_have_text("Needs approval", timeout=15_000)
+        expect(isolated.locator("#request-summary")).to_contain_text("USD")
+
+        stale = profile.new_page()
+        stale.goto(app_url)
+        expect(stale.get_by_role("textbox", name="Currency")).to_have_attribute("placeholder", "EUR")
+        page.get_by_role("link", name="New investigation").click()
+        expect(currency).to_have_attribute("placeholder", "EUR")
+        currency.fill("usd")
+        with page.expect_request("**/api/runs") as change:
+            enter_request(page, "Software Engineer", "San Francisco")
+        submitted = change.value.post_data_json
+        assert isinstance(submitted, dict) and submitted["currency"] == "USD"
+        expect(page.get_by_role("status")).to_have_text("Needs approval", timeout=15_000)
+
+        with stale.expect_request("**/api/runs") as unchanged:
+            enter_request(stale, "Software Engineer", "San Francisco")
+        submitted = unchanged.value.post_data_json
+        assert isinstance(submitted, dict) and "currency" not in submitted
+        expect(stale.get_by_role("status")).to_have_text("Needs approval", timeout=15_000)
+        expect(stale.locator("#request-summary")).to_contain_text("USD")
+        stale.get_by_role("link", name="New investigation").click()
+        expect(stale.locator("#currency-help")).to_contain_text("Your saved currency is USD")
+        page.goto(completed_url)
+        expect(page.get_by_role("status")).to_have_text("Complete")
+        expect(page.locator("#request-summary")).to_contain_text("EUR")
+
+
+def test_slow_or_failed_preference_read_preserves_typed_currency(app_url: str, chromium: Browser) -> None:
+    with chromium.new_context() as context:
+        page = context.new_page()
+        pending: list[Route] = []
+        page.route("**/api/preferences", lambda route: pending.append(route), times=1)
+        with page.expect_request("**/api/preferences"):
+            page.goto(app_url)
+        currency = page.get_by_role("textbox", name="Currency")
+        currency.fill("cad")
+        pending[0].continue_()
+        expect(currency).to_have_attribute("placeholder", "USD")
+        expect(currency).to_have_value("cad")
+        enter_request(page, "Software Engineer", "San Francisco")
+        expect(page.get_by_role("status")).to_have_text("Needs approval", timeout=15_000)
+        expect(page.locator("#request-summary")).to_contain_text("CAD")
+
+        page.route("**/api/preferences", lambda route: route.abort("failed"), times=1)
+        page.get_by_role("link", name="New investigation").click()
+        expect(page.locator("#currency-help")).to_contain_text("Couldn’t load your currency preference")
+        enter_request(page, "Software Engineer", "San Francisco")
+        expect(page.get_by_role("status")).to_have_text("Needs approval", timeout=15_000)
+        expect(page.locator("#request-summary")).to_contain_text("CAD")
+
+
+def test_intake_waits_for_submit_handler_and_keeps_early_currency(app_url: str, chromium: Browser) -> None:
+    with chromium.new_context() as context:
+        page = context.new_page()
+        scripts: list[Route] = []
+        page.route("**/assets/app.js", lambda route: scripts.append(route), times=1)
+        page.goto(app_url, wait_until="commit")
+        start = page.get_by_role("button", name="Start investigation")
+        expect(start).to_be_disabled()
+        page.get_by_role("textbox", name="Job title").fill("Software Engineer")
+        page.get_by_role("textbox", name="Location").fill("San Francisco")
+        currency = page.get_by_role("textbox", name="Currency")
+        currency.fill("inr")
+        currency.press("Enter")
+        expect(start).to_be_disabled()
+        scripts[0].continue_()
+        expect(start).to_be_enabled()
+        start.click()
+        expect(page.get_by_role("status")).to_have_text("Needs approval", timeout=15_000)
+        expect(page.locator("#request-summary")).to_contain_text("INR")
+        preference = page.request.get(f"{app_url}/api/preferences")
+        assert preference.ok and preference.json() == {"currency": "INR"}

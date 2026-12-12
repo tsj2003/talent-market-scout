@@ -94,6 +94,25 @@ async function fetchRun(path, options) {
   return data;
 }
 
+async function loadCurrencyPreference() {
+  const currencyInput = /** @type {HTMLInputElement} */ (byId("currency"));
+  const help = byId("currency-help");
+  try {
+    const response = await fetch("/api/preferences", { cache: "no-store" });
+    if (!response.ok) throw new Error("Currency unavailable.");
+    const { currency } = await response.json();
+    if (currency !== null && (typeof currency !== "string" || !/^[A-Z]{3}$/.test(currency))) {
+      throw new Error("Invalid currency preference.");
+    }
+    currencyInput.placeholder = currency ?? "USD";
+    help.textContent = currency
+      ? `Your saved currency is ${currency}. Enter a new code to change it for this and future investigations in this browser.`
+      : "The default is USD. Enter a currency to remember it for future investigations in this browser.";
+  } catch {
+    help.textContent = "Couldn’t load your currency preference. Leave the field blank to use your current default or enter a new code.";
+  }
+}
+
 /** @param {FormData} data @param {string} name */
 function formValue(data, name) {
   return String(data.get(name) ?? "").trim();
@@ -481,6 +500,7 @@ intakeForm.addEventListener("submit", async (event) => {
     setButtonPending(startButton, false, "Start investigation");
   }
 });
+startButton.disabled = false;
 
 clarificationForm.addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -574,4 +594,6 @@ if (currentId) {
   } else {
     showFailure("The investigation link is invalid. Start a new investigation.", false);
   }
+} else {
+  void loadCurrencyPreference();
 }

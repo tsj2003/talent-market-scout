@@ -2,6 +2,7 @@
 
 import json
 import re
+import secrets
 import socket
 import sqlite3
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -26,6 +27,8 @@ _POLICY = (
     "connect-src 'self'; base-uri 'none'; object-src 'none'; form-action 'self'; frame-ancestors 'none'"
 )
 _MAX_BODY = 8192
+_PROFILE_TOKEN = re.compile(r"[a-f0-9]{64}")
+_PROFILE_MAX_AGE = 365 * 24 * 60 * 60
 
 
 class ScoutServer(ThreadingHTTPServer):
@@ -41,6 +44,7 @@ class ScoutServer(ThreadingHTTPServer):
             ):
                 raise ValueError("The public origin must be an exact HTTPS hostname.")
         self.public_origin = public_origin
+        self.profile_cookie = "__Host-scout_profile" if public_origin else "scout_profile"
         self.service = service
         super().__init__(("127.0.0.1", port), Handler)
 
@@ -70,13 +74,30 @@ class Handler(BaseHTTPRequestHandler):
             path = urlsplit(self.path).path
             server = cast(ScoutServer, self.server)
             service = server.service
+            if not write and path == "/api/preferences":
+                profile = self._profile()
+                new_profile = secrets.token_hex(32) if profile is None else None
+                preferences = service.preferences(profile or new_profile)
+                self._reply(
+                    200, preferences.model_dump_json().encode(), "application/json", new_profile=new_profile
+                )
+                return
             if not write and path in _ASSETS:
                 name, content_type = _ASSETS[path]
-                self._reply(200, files("talent_scout").joinpath("web", name).read_bytes(), content_type)
+                new_profile = secrets.token_hex(32) if path == "/" and self._profile() is None else None
+                self._reply(
+                    200,
+                    files("talent_scout").joinpath("web", name).read_bytes(),
+                    content_type,
+                    new_profile=new_profile,
+                )
                 return
             if write and path == "/api/runs":
                 request = HiringRequest.model_validate_json(self._body())
-                self._run(service.start(request, self.headers.get("Idempotency-Key")), 202)
+                self._run(
+                    service.start(request, self.headers.get("Idempotency-Key"), profile_id=self._profile()),
+                    202,
+                )
                 return
             match = _RUN_ROUTE.fullmatch(path)
             if match:
@@ -126,6 +147,18 @@ class Handler(BaseHTTPRequestHandler):
         ):
             raise ApiFailure(403, "cross_origin", "Use the app from its own browser tab.")
 
+    def _profile(self) -> str | None:
+        name = cast(ScoutServer, self.server).profile_cookie
+        values = []
+        for header in self.headers.get_all("Cookie", []):
+            for item in header.split(";"):
+                key, _, value = item.strip().partition("=")
+                if key == name:
+                    values.append(value)
+        if len(values) == 1 and _PROFILE_TOKEN.fullmatch(values[0]):
+            return values[0]
+        return None
+
     def _body(self) -> bytes:
         if self.headers.get("Transfer-Encoding") or self.headers.get_content_type() != "application/json":
             raise ApiFailure(415, "json_required", "Send an application/json request.")
@@ -160,7 +193,15 @@ class Handler(BaseHTTPRequestHandler):
             status, json.dumps({"error": {"code": code, "message": message}}).encode(), "application/json"
         )
 
-    def _reply(self, status: int, content: bytes, content_type: str, filename: str | None = None) -> None:
+    def _reply(
+        self,
+        status: int,
+        content: bytes,
+        content_type: str,
+        filename: str | None = None,
+        *,
+        new_profile: str | None = None,
+    ) -> None:
         self.send_response(status)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(content)))
@@ -168,6 +209,13 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("Cache-Control", "no-store")
+        if new_profile is not None:
+            server = cast(ScoutServer, self.server)
+            secure = "; Secure" if server.public_origin else ""
+            self.send_header(
+                "Set-Cookie",
+                f"{server.profile_cookie}={new_profile}; Path=/; Max-Age={_PROFILE_MAX_AGE}; HttpOnly; SameSite=Lax{secure}",
+            )
         if filename:
             self.send_header("Content-Disposition", f'attachment; filename="{filename}"')
         self.end_headers()

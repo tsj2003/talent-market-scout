@@ -9,7 +9,7 @@ C4Container
     System_Boundary(scout, "Talent Market Scout") {
         Container(ui, "Web UI", "HTML, CSS, JavaScript", "Intake, review and export")
         Container(api, "API and graph worker", "Python, LangGraph", "Orchestrates searches and calculates the brief")
-        ContainerDb(store, "Local storage", "SQLite and JSON", "Run revisions, checkpoints and staged postings")
+        ContainerDb(store, "Local storage", "SQLite and JSON", "Run revisions, checkpoints, reviewer preferences and staged postings")
     }
     System_Ext(llm, "Ollama", "Local model inference")
     System_Ext(jobs, "Ashby", "Public employer job boards")
@@ -65,7 +65,8 @@ A reviewer can edit titles, location, seniority, work mode, the initial maximum 
 
 | Endpoint | Contract |
 | --- | --- |
-| `POST /api/runs` | Supply a hiring request. Returns HTTP 202 with a run ID and version. An optional `Idempotency-Key` replays a matching start. |
+| `GET /api/preferences` | Returns the saved three-letter currency or null. The app homepage and this endpoint each issue a profile cookie if needed. |
+| `POST /api/runs` | Supply a hiring request. For cookie-bearing requests, explicit currency saves a preference and omission inherits the current default. Returns HTTP 202 with a run ID and version. An optional `Idempotency-Key` replays a matching start. |
 | `GET /api/runs/{id}` | Returns the current version, status and request, plus questions for `awaiting_input`, a proposal for `awaiting_plan`, a brief for `completed`, or a safe error for `failed`. |
 | `POST /api/runs/{id}/resume` | Send the observed version and `answers` keyed by the pending question keys. Returns HTTP 202. The worker passes the masked answers to `Command(resume=...)`. |
 | `POST /api/runs/{id}/approve` | Send the observed version to approve. To edit, include the complete proposed `plan` with the desired changes and original `as_of`. Returns HTTP 202. The worker resumes with `{"action":"approve"}` or `{"action":"edit","edits":{...}}`. |
@@ -81,6 +82,14 @@ A repeated identical decision at the same observed revision returns the current 
 | Snapshot JSON | An atomic capture of normalized jobs and source issues supports offline replay against a fixed date. |
 
 Before sending a stored command, the worker binds it to the current LangGraph interrupt ID. After a restart it can replay that command while its interrupt is pending, publish the subsequent pause, or continue from an unfinished graph step. This prevents clarification answers from approving a later plan when the process stops between graph progress and publishing its API status. Older checkpoints pending their first fetch enter plan review. Older runs with an existing search use their collected evidence and can enter the same parallel analysis path. Their briefs preserve the original absence of an approval decision.
+
+## Cross-run preferences
+
+The service compiles its graph with LangGraph’s native `SqliteStore`. Each browser profile has a `preferences` item under the namespace `("reviewers", sha256(profile_token))` in `runs.sqlite3`. The item contains its saved currency. The per-thread `SqliteSaver` in `checkpoints.sqlite3` continues to hold the request and its interrupt state. New threads can use a preference before any earlier thread finishes.
+
+Run admission validates the request, then checks its idempotency key and queue capacity. Within one SQLite write transaction, it calls the Store to read an inherited default or save a supplied currency and inserts the run with its effective currency. A failed insertion rolls back both changes. An identical retry returns the original run. Concurrent starts see accepted preferences in SQLite transaction order. An explicit USD and an omitted currency have different meanings for a profiled idempotent request. The worker and its resumed checkpoints use the frozen request.
+
+The server issues a 256-bit opaque cookie with a one-year lifetime, `HttpOnly` and `SameSite=Lax`. Behind the configured HTTPS origin it uses a host-only `__Host-` cookie with `Secure`. The browser sends the cookie automatically. Neither the token nor its digest appears in a run URL, brief or graph state. Reading or approving a shared run leaves the viewer’s preference intact. The public demo’s storage survives a worker restart. A new tunnel hostname has its own browser cookies.
 
 ## Security and operating boundary
 

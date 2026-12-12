@@ -286,6 +286,7 @@ main { padding-block: 36px 56px; }
 .field textarea { resize: vertical; }
 .field-help { font-size: .84rem; color: var(--muted); }
 #currency { text-transform: uppercase; }
+#currency-help { margin-top: 8px; }
 
 .optional-fields {
   min-inline-size: 0;

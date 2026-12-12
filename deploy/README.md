@@ -13,7 +13,7 @@ The Hugging Face Static Space serves a launch page. Its button opens the Scout U
 | Dedicated lockfile-based Python 3.12 environment and application wheel | `~/Library/Application Support/TalentMarketScoutDemo/runtime/` |
 | Supervisor and launcher templates | `~/Library/Application Support/TalentMarketScoutDemo/deploy/` |
 | Per-login service | `~/Library/LaunchAgents/local.talent-market-scout.public-demo.plist` |
-| Public runs and checkpoints | `~/Library/Application Support/TalentMarketScoutDemo/public/data/` |
+| Public runs, checkpoints and LangGraph preferences | `~/Library/Application Support/TalentMarketScoutDemo/public/data/` |
 
 The supervisor uses the existing Hugging Face CLI with the operator's saved account to upload only the rendered `index.html` and the Space's `README.md`. The app and tunnel receive their own environment and isolated home directory. The only incoming route targets Scout on `127.0.0.1:18769`. The local Ollama service listens on `127.0.0.1:11434`. The demo has its own SQLite files and does not read the development dataset. A person with a run URL can view the run and submit a pending review.
 
@@ -35,11 +35,16 @@ tail -20 "$demo_root/service.log"
 launchctl bootout "$demo_job"
 launchctl bootstrap "gui/$(id -u)" "$demo_plist"
 
-# Restart a running service.
+# Restart only the worker, preserving the current tunnel and browser identity.
+launchctl kill SIGHUP "$demo_job"
+
+# Restart the supervisor and tunnel when applying supervisor changes.
 launchctl kill SIGTERM "$demo_job"
 ```
 
 The LaunchAgent starts at login and relaunches its supervisor after exit. The existing Homebrew Ollama service also starts at login. The supervisor terminates both child processes on exit. Each fresh tunnel receives a new hostname. The supervisor verifies that the public HTTPS endpoint serves the local UI before updating the Space. Allow time for DNS and the static page to refresh. Bookmarks to the launcher keep working across address changes. To reopen an earlier run after a rotation, append its original `?run=…` query to the new workspace URL.
+
+The browser's host-only profile cookie connects new investigations to the saved currency in the LangGraph Store. Restarting only the worker retains the SQLite data and the public hostname. A rotated Quick Tunnel URL starts a new browser profile even when the visitor returns through the same launcher. For continuity through tunnel replacements, serve the app on a domain you control with a named Cloudflare Tunnel or another HTTPS reverse proxy. Point its origin service to the loopback worker and configure `SCOUT_PUBLIC_ORIGIN` with the exact public HTTPS origin. [Cloudflare Tunnel public hostnames](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/routing-to-tunnel/)
 
 ## Update the runtime
 
@@ -56,10 +61,12 @@ uv pip install --no-deps --reinstall --python "$demo_root/runtime/venv/bin/pytho
   "$demo_root/runtime/talent_scout-1.0.0-py3-none-any.whl"
 cp deploy/host_demo.py "$demo_root/deploy/"
 cp deploy/space/{README.md,index.html} "$demo_root/deploy/space/"
-launchctl kill SIGTERM "gui/$(id -u)/local.talent-market-scout.public-demo"
+launchctl kill SIGHUP "gui/$(id -u)/local.talent-market-scout.public-demo"
 ```
 
-Verify the full public route from the repository's development environment. This creates a real demo run, reloads both review stages, edits the plan, and checks the resulting JSON and Markdown downloads.
+The worker-only restart applies the updated application wheel. If you changed the supervisor or launcher templates, restart the supervisor with `SIGTERM` to load them and publish a new tunnel address.
+
+Verify the full public route from the repository's development environment. This creates two real investigations, remembers EUR from the first, checks an independent browser profile, and omits currency on the second. It reloads both review stages, edits the plan, and checks the resulting JSON and Markdown downloads.
 
 ```sh
 .venv/bin/python scripts/verify_public.py https://tsjj-talent-market-scout.static.hf.space

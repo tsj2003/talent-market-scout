@@ -1,15 +1,17 @@
-"""Verify the two review steps and download a real brief through a public deployment."""
+"""Verify cross-run currency memory, both reviews and real exports on the deployed app."""
 
 import argparse
 import json
+from collections.abc import Callable
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, urljoin, urlsplit
 
 from playwright.sync_api import Page, expect, sync_playwright
 
 from talent_scout.render import brief_markdown
 from talent_scout.schemas import MarketBrief
+from talent_scout.service import Run
 
 
 def download(page: Page, label: str, target: Path) -> bytes:
@@ -19,7 +21,45 @@ def download(page: Page, label: str, target: Path) -> bytes:
     return target.read_bytes()
 
 
-def verify(origin: str) -> None:
+def download_brief(page: Page) -> MarketBrief:
+    with TemporaryDirectory() as directory:
+        brief = MarketBrief.model_validate_json(download(page, "JSON brief", Path(directory) / "brief.json"))
+        markdown = download(page, "Markdown brief", Path(directory) / "brief.md")
+    assert markdown.decode() == brief_markdown(brief)
+    assert brief.request.currency == "EUR" and "EUR" in markdown.decode()
+    return brief
+
+
+def start(page: Page, role: str, location: str, *, remember: bool) -> str:
+    page.get_by_role("textbox", name="Job title").fill(role)
+    page.get_by_role("textbox", name="Location").fill(location)
+    currency = page.get_by_role("textbox", name="Currency")
+    if remember:
+        # The launcher opens a fresh tab; wait for its intake preferences to load.
+        expect(currency).to_have_attribute("placeholder", "USD", timeout=30_000)
+        currency.fill("EUR")
+    else:
+        expect(currency).to_have_attribute("placeholder", "EUR", timeout=30_000)
+        expect(currency).to_have_value("")
+    with page.expect_response(
+        lambda r: r.request.method == "POST" and urlsplit(r.url).path == "/api/runs"
+    ) as created:
+        page.get_by_role("button", name="Start investigation").click()
+    response = created.value
+    assert response.status == 202
+    submitted = response.request.post_data_json
+    assert isinstance(submitted, dict)
+    if remember:
+        assert submitted["currency"] == "EUR"
+    else:
+        assert "currency" not in submitted
+    run = Run.model_validate(response.json())
+    assert run.request.currency == "EUR"
+    return run.id
+
+
+def verify(origin: str, *, between_runs: Callable[[], None] | None = None) -> None:
+    """A local operator can restart the worker between runs to also exercise recovery."""
     with sync_playwright() as playwright, playwright.chromium.launch() as browser:
         page = browser.new_page(accept_downloads=True)
         errors: list[str] = []
@@ -30,12 +70,27 @@ def verify(origin: str) -> None:
                 launch.click()
             page = workspace.value
         page.on("pageerror", lambda error: errors.append(str(error)))
-        page.get_by_role("textbox", name="Job title").fill("Engineer")
-        page.get_by_role("textbox", name="Location").fill("California")
-        page.get_by_role("button", name="Start investigation").click()
+        page.get_by_role("textbox", name="Job title").wait_for()
+        preferences_url = urljoin(page.url, "/api/preferences")
+        first = start(page, "Software Engineer", "San Francisco", remember=True)
         status = page.get_by_role("status")
+        expect(status).to_have_text("Needs approval", timeout=60_000)
+        page.get_by_label("Posting target").fill("1")
+        page.get_by_role("button", name="Approve and search").click()
+        expect(status).to_have_text("Complete", timeout=600_000)
+        assert download_brief(page).metrics.postings == 1
+        if between_runs is not None:
+            between_runs()
+        saved = page.request.get(preferences_url)
+        assert saved.ok and saved.json() == {"currency": "EUR"}
+        with browser.new_context() as independent:
+            private = independent.request.get(preferences_url)
+            assert private.ok and private.json() == {"currency": None}
+        page.get_by_role("link", name="New investigation").click()
+        thread = start(page, "Engineer", "California", remember=False)
+        assert thread != first
         expect(status).to_have_text("Needs input", timeout=60_000)
-        thread = parse_qs(urlsplit(page.url).query)["run"][0]
+        assert parse_qs(urlsplit(page.url).query)["run"] == [thread]
         page.reload()
         page.locator('#clarification-form input[name="role"]').fill("Software Engineer")
         page.locator('#clarification-form input[name="location"]').fill("San Francisco")
@@ -49,12 +104,7 @@ def verify(origin: str) -> None:
         page.get_by_role("button", name="Approve and search").click()
         expect(status).to_have_text("Complete", timeout=600_000)
         assert parse_qs(urlsplit(page.url).query)["run"] == [thread]
-        with TemporaryDirectory() as directory:
-            brief = MarketBrief.model_validate_json(
-                download(page, "JSON brief", Path(directory) / "brief.json")
-            )
-            markdown = download(page, "Markdown brief", Path(directory) / "brief.md")
-        assert markdown.decode() == brief_markdown(brief)
+        brief = download_brief(page)
         notes = brief.run_notes
         assert notes.approval and notes.approval.action == "edit" and notes.approval.approved.target == target
         assert {item.answer for item in notes.clarifications} == {"Software Engineer", "San Francisco"}
@@ -68,7 +118,9 @@ def verify(origin: str) -> None:
         print(
             json.dumps(
                 {
-                    "url": page.url,
+                    "url": urljoin(page.url, "/"),
+                    "currency_on_both_runs": brief.request.currency,
+                    "profile_isolation_verified": True,
                     "matches": brief.metrics.matching_postings,
                     "analyzed": len(evidence),
                     "sources": [a.source for a in notes.attempts],

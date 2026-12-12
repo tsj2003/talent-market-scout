@@ -468,7 +468,10 @@ def evidence_by_post(
     for post in postings:
         accepted = _dictionary(post.description)
         for item in ground_proposals(post.description, proposed[post.id]):
-            accepted.setdefault(item.skill, item)
+            # A stated proficiency level does not make a known technology a second skill.
+            stem, _, qualifier = item.skill.casefold().rpartition(" ")
+            label = _BY_ALIAS.get(stem, item.skill) if qualifier in _QUALIFIER_FORMS else item.skill
+            accepted.setdefault(label, item.model_copy(update={"skill": label}))
         records[post.id] = {item.skill.casefold(): item for item in accepted.values()}
         for key, item in records[post.id].items():
             spelling[key] = min(item.skill, spelling.get(key, item.skill))

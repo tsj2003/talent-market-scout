@@ -27,6 +27,20 @@ def posting(description: str) -> Posting:
     )
 
 
+def test_qualified_technology_mentions_count_once_per_source() -> None:
+    row = posting("Required skills:\nPython proficiency is required. Fluency in French is essential.")
+    observed = SkillObservation(
+        posting_id=row.id,
+        skills=[
+            SkillMention(skill="Python proficiency", quote="Python proficiency is required."),
+            SkillMention(skill="French fluency", quote="Fluency in French is essential."),
+        ],
+    )
+    skills = evidence_by_post([row], [observed])[row.id]
+    assert {item.skill for item in skills} == {"Python", "French fluency"}
+    assert all(item.quote in row.description for item in skills)
+
+
 def test_late_section_grounding_includes_open_vocabulary_and_honors_boundaries() -> None:
     source = (
         "About us\n"

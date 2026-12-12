@@ -103,6 +103,8 @@ def test_posting_evidence_and_metrics(sample: tuple[Path, MarketBrief]) -> None:
             assert row["annual_usd_low"] == (f"{pay_source.minimum:.2f}" if pay_source else "")
             assert row["annual_usd_high"] == (f"{pay_source.maximum:.2f}" if pay_source else "")
             assert row["pay_tier"] == (pay_source.tier if pay_source else "")
+        if posting.structured_pay_disclosed is not None:
+            assert posting.structured_pay_disclosed == (row["structured_pay_disclosed"] == "true")
     assert selected == [row["posting_id"] for row in retained]
     metrics = brief.metrics
     assert len(retained) == metrics.postings == brief.run_notes.postings_analyzed

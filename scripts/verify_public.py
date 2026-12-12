@@ -26,6 +26,9 @@ def download_brief(page: Page) -> MarketBrief:
         brief = MarketBrief.model_validate_json(download(page, "JSON brief", Path(directory) / "brief.json"))
         markdown = download(page, "Markdown brief", Path(directory) / "brief.md")
     assert markdown.decode() == brief_markdown(brief)
+    expect(page.locator("#outlook-grade")).to_have_text(brief.outlook.display_label)
+    if brief.outlook.evidence_status == "insufficient_evidence":
+        assert "Hiring outlook · Insufficient posting evidence" in markdown.decode()
     assert brief.request.currency == "EUR" and "EUR" in markdown.decode()
     return brief
 

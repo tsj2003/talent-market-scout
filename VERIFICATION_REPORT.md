@@ -1,52 +1,40 @@
 # Verification report
 
-Verification was performed on macOS arm64 with Python 3.12.13 and Playwright Chromium 149.0.7827.55. The local inference service used Ollama 0.32.13 and Qwen3 4B Q4_K_M. See the [dependency inventory](DEPENDENCIES.md) for pinned software and model provenance.
+## December 13 public release
 
-## Automated checks
+Release `f575b1f` passed **116 tests** on macOS arm64 with Python 3.12.13. The suite ran under the loopback-only sandbox. Ruff lint and formatting, strict mypy, JavaScript syntax, the wheel and source distribution all passed. The packaged application contains all three browser assets. [Verification commands](README.md#verify) · [Published release](https://github.com/tsj2003/talent-market-scout/tree/f575b1f)
 
-| Check | Coverage |
-| --- | --- |
-| `make test` | 58 tests passed, including 21 unit, 29 integration, and 8 Playwright cases. Six integration cases exercise the sample exporter and reconcile the published artifacts. Other cases process 205 postings in batches of at most six and verify the merge when one of three concurrent workers returns malformed output. |
-| `make verify` | Test suite, Ruff lint and formatting, strict mypy on the application, tests, scripts and deployment supervisor, JavaScript syntax, wheel and source build. |
-| Cross-run currency | Stock LangGraph reads the persisted item after a service restart. Tests cover atomic rollback, concurrent run admission, idempotent retries, legacy data, browser isolation, stale tabs, delayed browser initialization, and exported compensation in the effective currency. |
-| macOS outbound policy | A connection attempt to a non-loopback documentation address returned permission denied. The loopback browser and API tests completed under the policy. |
-| Live source capture | Eight allowlisted Ashby boards returned 1,632 normalized postings, with zero source issues. Snapshot replay verified the same capture with the external transport disabled. |
+An independent rubric review gave that release **93/100**, up from **82/100** on `f7a66c1`. The reviewer awarded 25/25 for graph and state, 20/20 for human review and robustness, 16/20 for output, 12/15 for prompting and structured output, 10/10 for code and README, 5/5 for stretch features and 5/5 for the write-up. [Evaluation methods](evaluation/README.md)
 
-Workflow tests use invented postings and a controlled model interface. The published-sample tests read the committed artifacts from two live Ashby and Ollama investigations. The 2:22 walkthrough exercises both review steps using a saved capture of real postings. FFmpeg decoded the full H.264 video and AAC audio. Both video runs used Qwen to choose searches and used keyword fallback for some skill extraction. [Sample index](samples/README.md) · [Walkthrough](DEMO.md)
+## Public browser checks
 
-## Deployment check
+Three investigations started at the public launcher, paused for review, resumed on their original threads and downloaded both formats. Chromium reopened the same run URLs and checked the actual **Hiring outlook** heading. The JSON validated and the Markdown matched the application renderer. The three-window searches used the model-selected jobs tool nine times across eight live boards, with zero reported source issues. [Public launcher](https://tsjj-talent-market-scout.static.hf.space/)
 
-An unauthenticated Chromium session opened the public HTTPS app, started **Engineer, California**, reloaded at clarification, and supplied **Software Engineer, San Francisco**. It reloaded the proposed plan, changed the target to seven and approved it. The run kept its ID across both pauses. Qwen chose a live Ashby search across all eight boards. The API reported 18 matches, seven analyzed postings and zero source issues. The browser downloaded both exports. The JSON validated as `MarketBrief`, the Markdown exactly matched the renderer and all insight IDs resolved to evidence. [Public launcher](https://tsjj-talent-market-scout.static.hf.space/) · [Reproducible browser check](scripts/verify_public.py)
+| Intake | Human review | Live evidence |
+| --- | --- | --- |
+| Data Analyst, Bangalore | Straight to plan approval, explicit INR | Zero matching postings across three windows. The visible brief abstained and omitted a salary band. |
+| Engineer, Texas | Two clarification questions, then an edit to the posting target | The thread inherited INR, searched Austin and found zero matches. The visible brief abstained. |
+| Product Designer, San Francisco | Straight to plan approval, USD and a target of six | Queries found 0, 4 and 9 matches. Six postings contributed comparable salaries. The visible outlook abstained below the ten-posting floor. |
 
-The currency-memory check started two distinct investigations from one browser through the public launcher. The first selected EUR and downloaded a one-posting brief. After the worker restarted on the same HTTPS hostname, the browser retrieved its EUR preference and a separate browser profile received `{"currency":null}`. The second run omitted the currency field in its HTTP request, inherited EUR and produced a seven-posting brief from 18 matches. Both formats used EUR. The check validates the frozen currency in each JSON export and compares each Markdown download with the rendered brief.
+The worker upgrade preserved the public hostname, its stored preferences and the pending plan review. The release could read all 15 earlier completed runs and the pending review. A Quick Tunnel forwards the static launcher's visitors to a dedicated worker on the operator's Mac. The host needs to remain online and awake. [Operations](deploy/README.md)
 
-A later public check caught a connection interruption after approval. The graph finished and reloading the saved run displayed its brief. The browser now gives each status read 30 seconds and continues polling an active investigation through longer outages. A Playwright regression drops one read, returns four consecutive HTTP 503 responses and verifies that the sixth read displays the original brief with a single approval. A separate case verifies that a missing run returns HTTP 404 and polling stops. [Browser tests](tests/e2e/test_ui.py)
+## Reconciled reviewer samples
 
-After deploying the fix, a fresh browser completed both public investigations and downloaded their JSON and Markdown briefs. EUR carried from the first thread to the second and a separate browser profile had no saved preference. The second search returned 18 matches across eight boards, analyzed seven postings and reported zero source issues.
+| Starting request | Distinct maximum matches | Retained | Comparable USD pay | Annual USD P25 / median / P75 |
+| --- | ---: | ---: | ---: | --- |
+| Software Engineer, San Francisco | 18 | 12 | 10 | 316,250 / 336,000 / 385,875 |
+| Engineer, New York | 18 | 12 | 9 | 305,000 / 312,500 / 355,500 |
 
-The standalone Hugging Face Space serves the launch link. A Cloudflare tunnel carries HTTPS requests to a dedicated worker on the operator’s Mac. The worker uses its own SQLite directory and loopback Ollama endpoint. The public demo depends on the host and its network connection.
+Both runs used the same fresh capture of 1,638 postings across eight boards and real local Qwen3 4B. Each CSV contains all query ranks and identifies the retained postings. The sample tests independently recompute the pay, coverage, employer and skill summaries, recency, citations and retained order. Both transcripts record the actual approval or edit. The final deterministic aggregation replay preserved each run's observed model outputs, searches, pay inputs and source order. All 145 counted skill quotes in the two briefs occur verbatim in the captured source. [Sample index and replay details](samples/README.md) · [Sample reconciliation tests](tests/integration/test_published_samples.py)
 
-## Live sample evidence
+An independent audit of the original nine New York salaries also reproduced the USD 305,000 lower quartile using the applicable employer tier. Pooling tiers in the earlier release gave USD 290,000. The corrected median remained USD 312,500 on that fixed cohort. [Tier selection](src/talent_scout/compensation.py) · [Source posting](https://jobs.ashbyhq.com/cohere/c4192057-43fa-45c9-a40e-6f29131bf11d)
 
-| Original intake | Clarification questions | Search window and matches | Analyzed | Comparable USD pay | Median annual USD base pay |
-| --- | ---: | --- | ---: | ---: | ---: |
-| Software Engineer, San Francisco | 0 | 21 days → 18 | 12 | 10 | 336,000 |
-| Engineer, New York | 2 | 19 days → 7, then 43 days → 20 | 12 | 9 | 312,500 |
+## Regression coverage and limits
 
-The original SQLite checkpoints establish the submitted role and location, questions, answers and plan decisions. San Francisco approved the proposal. New York narrowed the scope to Software Engineer in New York City and changed the initial lookback from 30 to 28 days. The exported JSON agrees with each stored final brief, and its Markdown is an exact match for the renderer. [San Francisco review](samples/clear/questions.md) · [New York review](samples/clarified/questions.md)
+The unchanged intake and workflow audit passed 11/11 checks, up from 8/11. Six additional intakes initially passed 5/6 and passed 6/6 after the unnamed-city fix. Both reviews survived a SQLite restart. Frozen retrieval cases recovered all nine labeled Product Designer positions and both ML Engineer positions under either title spelling, with zero extra IDs. Schema probes rejected an unknown citation, contradictory evidence count and reversed quartiles. A temporary 503 during export recovered on the second GET. [Graph tests](tests/integration/test_graph.py) · [Schema and source tests](tests/unit/test_skill_evidence.py) · [Exporter tests](tests/integration/test_sample_export.py)
 
-Replaying the three actual queries against a separate same-day capture of 1,632 postings reproduced their match counts and retained IDs in order. Each CSV records all matches by query and marks the 12 analyzed postings. Their pay ranges and counted skills come from the original checkpoints. Recalculating the summaries reproduced the salary bands, employer and skill rankings, recency, disclosure counts and insight citations. [San Francisco posting evidence](samples/clear/evidence.csv) · [New York posting evidence](samples/clarified/evidence.csv)
+All 145 sample quotes being literal establishes source traceability. A separate human judgment of skill names and selected capabilities measures semantic quality. The release recovered 7/16 selected abilities across four mixed business roles and 1/6 in a separate two-post check. Some qualifications fell outside the model's excerpt, and a cited phrase can describe a product category or customer instead of a candidate ability. [Evaluation method](evaluation/README.md) · [One-page write-up](WRITEUP.md)
 
-The Markdown write-up rendered on one Letter page and one A4 page at 11-point body type with 0.8-inch margins. [One-page write-up](WRITEUP.md)
+The eight boards favor technology employers. Salary statistics describe advertised base pay in the requested geography and currency. The hiring outlook uses demand without applicant supply or time-to-fill. The separately audited dependency stack includes grants outside the parent MIT/Apache-only production policy. [Dependency and model provenance](DEPENDENCIES.md)
 
-## Skills applied
-
-- PDF inspection for the provided assessment.
-- Create Plan and C4 Architecture for the plan and Mermaid flow.
-- LangGraph and LangChain for the checkpointed state machine and bound tool.
-- API Design, Security Best Practices, and Code Review Excellence for request validation, source boundaries, privacy and defensive review.
-- Frontend Design, UI/UX Pro Max, and Webapp Testing for responsive layout, keyboard flow and browser verification.
-
-## Operating limits
-
-SQLite stores masked inputs and decisions on the host. A run URL grants access to its holder. One investigation runs at a time. Ashby exposes listings only from the configured boards. The match count remains bounded by that scope, and detailed metrics are computed from the retained postings. Coverage and wages can vary over time. Qwen needs several GB of available memory. A large target can queue dozens of model batches and prolong a run when inference is slow or repeatedly times out. The current package audit found BSD, MPL, PSF and supplemental native grants outside the parent allowlist in the prescribed framework stack. The assessment uses the documented framework stack. A production release under the parent MIT/Apache-only policy requires separate license approval. The jobs provider and local inference require no paid API key.
+The project used LangGraph and LangChain skills for workflow design, Webapp Testing for browser verification, and API Design, Security Best Practices and Code Review Excellence for boundary validation. The write-up was checked on one Letter page and one A4 page. The previously recorded 2:22 walkthrough demonstrates both review steps. [Walkthrough](DEMO.md)

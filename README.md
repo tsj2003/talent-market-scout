@@ -1,6 +1,6 @@
 # Talent Market Scout
 
-Enter a role and location, answer any clarification questions, and approve or edit the proposed search. Talent Market Scout returns a hiring brief with links to the postings behind each finding. The app uses LangGraph for routing and checkpoints, LangChain for jobs tool binding, and Pydantic for the brief and API contracts.
+Enter a role and location, answer any clarification questions, and approve or edit the proposed search. Talent Market Scout analyzes public employer postings to report hiring demand, advertised pay and frequently requested skills. Each finding links to its source postings. The app uses LangGraph for routing and checkpoints, LangChain for jobs tool binding, and Pydantic for the brief and API contracts.
 
 ## Open the public demo
 
@@ -10,16 +10,20 @@ Select **Open the workspace**. Try **Engineer** in **California**, clarify to **
 
 ## Run locally
 
-On macOS or Linux, install [uv](https://docs.astral.sh/uv/), [Ollama](https://ollama.com/), and Make. Start Ollama if its server is inactive. The default Qwen3 4B download is about 2.5 GB. Use Python 3.12 and leave room for the model and Chromium.
+On macOS or Linux, install Git, Make, uv and Ollama. If the Ollama server is inactive, run `ollama serve` in a separate terminal and leave it running. [uv installation](https://docs.astral.sh/uv/getting-started/installation/) · [Ollama download](https://ollama.com/download)
+
+Clone the public repository and run these commands. Setup installs the locked Python dependencies with Python 3.12, pulls Qwen3 4B (about 2.5 GB) and installs Chromium for the browser tests.
 
 ```sh
+git clone https://github.com/tsj2003/talent-market-scout.git
+cd talent-market-scout
 make setup
 make serve-live
 ```
 
 Open [the local workspace](http://127.0.0.1:8765). The live command enables HTTPS reads from the public Ashby Job Posting API. It requires no API key. Inference runs on the local Ollama daemon. For a first run, try **Software Engineer** in **San Francisco**. To see the clarification route, enter **Engineer** in **New York**, then specify **Software Engineer** and **New York City**. Both paths show an editable search plan before the first fetch. Review the titles, location, work mode, seniority, initial lookback and posting target, then select **Approve and search**. The run URL keeps the same thread across reloads.
 
-For work without public egress, capture once and use the local snapshot.
+For snapshot replay, stop the live server with Ctrl-C. Capture the postings while online, then start the app against the saved snapshot.
 
 ```sh
 make capture
@@ -28,7 +32,9 @@ make serve
 
 On macOS, `make serve` restricts outbound connections to loopback. Linux deployments can use the same snapshot mode with host loopback-only egress controls. The model service should use only staged, local models. Capture and live mode explicitly allow the fixed Ashby host. The app serves HTML, JavaScript, and CSS locally.
 
-Settings can come from environment variables or a local `.env` based on [the example](.env.example). Process values take precedence. Set `SCOUT_TARGET` to change the minimum evidence target and the maximum number of postings analyzed, up to 500. Set `SCOUT_BOARDS` to a comma-separated subset of `openai,ramp,notion,perplexity,ashby,cohere,replit,posthog`. To replay a capture against the original reference date, run:
+The defaults work as supplied. To customize a fresh clone, run `cp .env.example .env` and edit the local copy. Git ignores `.env`. Environment variables take precedence over file values. If you choose a different local model, set `SCOUT_MODEL` to its tag and use the same tag for `MODEL` when running `make setup`. [Example settings](.env.example)
+
+Set `SCOUT_TARGET` to change the initial posting target and analysis cap, up to 500. Set `SCOUT_BOARDS` to a comma-separated subset of `openai,ramp,notion,perplexity,ashby,cohere,replit,posthog`. For a snapshot captured on 12 December 2026, this command replays it against that reference date.
 
 ```sh
 .venv/bin/talent-scout serve --as-of 2026-12-12
@@ -54,11 +60,13 @@ Download the same validated brief as JSON or Markdown. Run notes show the questi
 
 ## Verify
 
+Full verification requires Node.js for the JavaScript syntax check. On a supported Linux distribution missing Chromium's system libraries, run `.venv/bin/playwright install --with-deps chromium` after `make setup`.
+
 ```sh
 make verify
 ```
 
-This runs pytest with plugin autoload disabled, Ruff lint and formatting checks, strict mypy, Node syntax checking, and wheel and source packaging. On macOS the tests run with a loopback-only sandbox. The tests exercise actual HTTP, LangGraph interrupts, SQLite, and Playwright using synthetic source records. Only `capture` and `serve --live` fetch public postings. Node is needed for the JavaScript check.
+This runs pytest with plugin autoload disabled, Ruff lint and formatting checks, strict mypy, Node syntax checking, and wheel and source packaging. On macOS the tests run with a loopback-only sandbox. The tests exercise HTTP, LangGraph interrupts, SQLite and Playwright using synthetic postings. The app reads live Ashby boards during `capture` and when serving with `--live` or `SCOUT_JOBS_MODE=live`.
 
 To exercise the deployed workflow, run the following smoke test. It opens the public launcher in Chromium, completes two investigations, and checks that the second inherits the first run’s EUR preference. It verifies both reviews, both export formats and isolation from a fresh browser context.
 

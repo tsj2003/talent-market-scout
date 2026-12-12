@@ -57,6 +57,9 @@ const approveButton = /** @type {HTMLButtonElement} */ (byId("approve-run"));
 const countFormat = new Intl.NumberFormat("en-US");
 const percentFormat = new Intl.NumberFormat("en-US", { style: "percent" });
 const stateSections = ["empty-state", "loading-state", "clarification", "plan-review", "failure-state", "brief"];
+const readTimeoutMs = 30_000;
+const readRetryDelaysMs = [500, 1000, 2000];
+const activeReadRetryMs = 5000;
 /** @type {Run | null} */
 let currentRun = null;
 let currentId = new URL(location.href).searchParams.get("run");
@@ -71,6 +74,10 @@ class RequestError extends Error {
     super(message);
     this.status = status;
   }
+
+  get transient() {
+    return this.status === 0 || this.status === 408 || this.status === 429 || this.status >= 500;
+  }
 }
 
 /** @param {string} id */
@@ -80,18 +87,41 @@ function runPath(id) {
 
 /** @param {string} path @param {RequestInit} [options] @returns {Promise<Run>} */
 async function fetchRun(path, options) {
+  const networkMessage = "Could not reach Talent Scout. Check that the server is running and try again.";
   let response;
   try {
     response = await fetch(path, { cache: "no-store", ...options });
   } catch {
-    throw new Error("Could not reach Talent Scout. Check that the server is running and try again.");
+    throw new RequestError(networkMessage, 0);
   }
-  const data = await response.json().catch(() => null);
+  let data;
+  try {
+    data = await response.json();
+  } catch (error) {
+    // Preserve HTTP error statuses even when a gateway responds with plain text.
+    if (response.ok && !(error instanceof SyntaxError)) throw new RequestError(networkMessage, 0);
+  }
   if (!response.ok || !data) {
     const message = data?.error?.message ?? "Talent Scout could not complete this request. Try again.";
     throw new RequestError(message, response.status);
   }
   return data;
+}
+
+/** @param {string} id @returns {Promise<Run>} */
+async function readRun(id) {
+  const active = currentRun?.id === id && currentRun.status === "running";
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await fetchRun(runPath(id), { signal: AbortSignal.timeout(readTimeoutMs) });
+    } catch (error) {
+      if (!(error instanceof RequestError) || !error.transient) throw error;
+      const delay = readRetryDelaysMs[attempt] ?? (active ? activeReadRetryMs : undefined);
+      if (delay === undefined) throw error;
+      byId("loading-description").textContent = "Reconnecting to this investigation…";
+      await new Promise(resolve => window.setTimeout(resolve, delay));
+    }
+  }
 }
 
 async function loadCurrencyPreference() {
@@ -454,8 +484,12 @@ function renderRun(run, focus) {
 
 /** @param {string} id @param {boolean} [focus] */
 async function loadRun(id, focus) {
+  if (currentRun?.status !== "running" || !byId("failure-state").hidden) {
+    byId("loading-description").textContent = "Loading the saved investigation.";
+    showState("loading-state", "working", "Loading", 0);
+  }
   try {
-    renderRun(await fetchRun(runPath(id)), focus);
+    renderRun(await readRun(id), focus);
   } catch (error) {
     const message = error instanceof Error ? error.message : "Could not load this investigation.";
     byId("new-investigation").hidden = false;
@@ -588,8 +622,6 @@ if (currentId) {
   byId("new-investigation").hidden = false;
   intakeForm.hidden = true;
   if (/^[a-f0-9]{32}$/.test(currentId)) {
-    byId("loading-description").textContent = "Loading the saved investigation.";
-    showState("loading-state", "working", "Loading", 0);
     void loadRun(currentId);
   } else {
     showFailure("The investigation link is invalid. Start a new investigation.", false);

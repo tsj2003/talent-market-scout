@@ -30,6 +30,16 @@ def download_brief(page: Page) -> MarketBrief:
     return brief
 
 
+def approve_and_wait(page: Page) -> None:
+    page.get_by_role("button", name="Approve and search").click()
+    outcome = page.locator("#brief:visible, #failure-state:visible, #plan-error:visible")
+    outcome.wait_for(state="visible", timeout=600_000)
+    if outcome.get_attribute("id") != "brief":
+        detail = page.locator("#failure-detail:visible, #plan-error:visible").inner_text()
+        raise AssertionError(f"The public investigation stopped before displaying the brief. {detail}")
+    expect(page.get_by_role("status")).to_have_text("Complete")
+
+
 def start(page: Page, role: str, location: str, *, remember: bool) -> str:
     page.get_by_role("textbox", name="Job title").fill(role)
     page.get_by_role("textbox", name="Location").fill(location)
@@ -76,8 +86,7 @@ def verify(origin: str, *, between_runs: Callable[[], None] | None = None) -> No
         status = page.get_by_role("status")
         expect(status).to_have_text("Needs approval", timeout=60_000)
         page.get_by_label("Posting target").fill("1")
-        page.get_by_role("button", name="Approve and search").click()
-        expect(status).to_have_text("Complete", timeout=600_000)
+        approve_and_wait(page)
         assert download_brief(page).metrics.postings == 1
         if between_runs is not None:
             between_runs()
@@ -101,8 +110,7 @@ def verify(origin: str, *, between_runs: Callable[[], None] | None = None) -> No
         proposal_target = int(page.get_by_label("Posting target").input_value())
         target = 8 if proposal_target == 7 else 7
         page.get_by_label("Posting target").fill(str(target))
-        page.get_by_role("button", name="Approve and search").click()
-        expect(status).to_have_text("Complete", timeout=600_000)
+        approve_and_wait(page)
         assert parse_qs(urlsplit(page.url).query)["run"] == [thread]
         brief = download_brief(page)
         notes = brief.run_notes

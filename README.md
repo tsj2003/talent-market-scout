@@ -78,7 +78,7 @@ To exercise the deployed workflow, run the following smoke test. It opens the pu
 
 Coverage favors technology employers using the listed Ashby boards. The adapter uses the source's latest publication date, so a repost can look recent. English title matching and common geography aliases can miss relevant titles and uncommon regional spellings. Salary evidence in free text and ranges in a different currency are omitted from comparable pay. Salary data describe advertised base pay, which can differ from offers. The service processes one investigation at a time and serializes review decisions by run revision. The local setup binds to loopback. A public demo can use an HTTPS proxy with its exact origin in `SCOUT_PUBLIC_ORIGIN`. Each unguessable run URL grants its holder access to the brief and pending reviews.
 
-The model and provider can time out, and hardware determines latency. The brief preserves partial evidence and marks thin results. The capture and local database should remain on the operator's machine.
+The model and provider can time out, and hardware determines latency. If the browser loses contact during a search, leave the run page open to reconnect or reopen the same URL to retrieve the latest checkpoint. The brief preserves partial evidence and marks thin results. The capture and local database should remain on the operator's machine.
 
 ## Reviewer materials
 

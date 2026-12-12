@@ -4,10 +4,14 @@ import json
 import re
 from collections.abc import Iterator
 from pathlib import Path
+from threading import Event
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
-from playwright.sync_api import Browser, Page, Route, expect, sync_playwright
+from playwright.sync_api import Browser, Page, Request, Route, expect, sync_playwright
+
+from talent_scout.schemas import SearchQuery, SearchResult
+from talent_scout.service import Service
 
 
 @pytest.fixture(scope="module")
@@ -204,6 +208,93 @@ def test_failed_submission_keeps_request_and_can_be_retried(app_url: str, chromi
         assert idempotency_keys[0] and idempotency_keys[0] == idempotency_keys[1]
     finally:
         page.close()
+
+
+def test_approved_run_recovers_after_transient_status_failures(
+    app_url: str, chromium: Browser, service: Service, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    provider = service._source()
+    search = provider.search
+    release_search = Event()
+
+    def wait_for_status_read(query: SearchQuery) -> SearchResult:
+        if not release_search.wait(timeout=20):
+            raise TimeoutError("The browser did not reach the post-approval status read.")
+        return search(query)
+
+    monkeypatch.setattr(provider, "search", wait_for_status_read)
+    monkeypatch.setattr(service, "_source", lambda: provider)
+    try:
+        with chromium.new_context() as context:
+            page = context.new_page()
+            page.clock.install(time="2026-12-12T00:00:00Z")
+            requests: list[Request] = []
+            page.on("request", lambda request: requests.append(request))
+            page.goto(app_url)
+            enter_request(page, "Software Engineer", "San Francisco")
+            expect(page.get_by_role("status")).to_have_text("Needs approval", timeout=15_000)
+            investigation_url = page.url
+            run_id = parse_qs(urlsplit(investigation_url).query)["run"][0]
+            status_url = f"{app_url}/api/runs/{run_id}"
+            reads: list[str] = []
+            page.clock.pause_at("2026-12-12T01:00:00Z")
+
+            def interrupt_status(route: Route) -> None:
+                reads.append(route.request.method)
+                if len(reads) == 1:
+                    route.abort("connectionreset")
+                elif len(reads) <= 5:
+                    route.fulfill(
+                        status=503, content_type="text/html", body="Service temporarily unavailable"
+                    )
+                else:
+                    route.continue_()
+
+            page.route(status_url, interrupt_status)
+            page.get_by_role("button", name="Approve and search").click()
+            expect(page.get_by_role("status")).to_have_text("In progress")
+            with page.expect_event("requestfailed", predicate=lambda request: request.url == status_url):
+                page.clock.fast_forward(1_000)
+            assert service.read(run_id).status == "running"
+            release_search.set()
+            for failed_reads in range(1, 6):
+                # Let the page receive the previous GET and schedule its next timer.
+                page.wait_for_load_state("networkidle")
+                expect(page.get_by_role("status")).to_have_text("In progress")
+                with page.expect_response(status_url, timeout=4_000) as retry:
+                    page.clock.fast_forward(5_000)
+                assert retry.value.status == (503 if failed_reads < 5 else 200)
+            page.clock.resume()
+            expect(page.get_by_role("status")).to_have_text("Complete", timeout=15_000)
+            expect(page.get_by_role("heading", name="Software Engineer", exact=True)).to_be_visible()
+            expect(page.get_by_role("link", name="JSON brief")).to_have_attribute(
+                "href", f"/api/runs/{run_id}/brief.json"
+            )
+            assert page.url == investigation_url
+            assert len(reads) >= 6 and set(reads) == {"GET"}
+            assert [r.url for r in requests if r.method == "POST"] == [
+                f"{app_url}/api/runs",
+                f"{status_url}/approve",
+            ]
+            assert len([r for r in requests if r.is_navigation_request()]) == 1
+    finally:
+        release_search.set()
+
+
+def test_saved_run_404_stops_polling(app_url: str, chromium: Browser) -> None:
+    missing_id = "f" * 32
+    status_url = f"{app_url}/api/runs/{missing_id}"
+    with chromium.new_context() as context:
+        page = context.new_page()
+        page.clock.install()
+        requests: list[Request] = []
+        page.on("request", lambda request: requests.append(request))
+        page.goto(f"{app_url}/?run={missing_id}")
+        expect(page.get_by_role("status")).to_have_text("Unavailable")
+        expect(page.get_by_text("The run does not exist.")).to_be_visible()
+        expect(page.get_by_role("button", name="Reload investigation")).to_be_hidden()
+        page.clock.fast_forward(60_000)
+        assert [r.method for r in requests if r.url == status_url] == ["GET"]
 
 
 def test_currency_is_remembered_across_investigations_and_isolated_by_browser(

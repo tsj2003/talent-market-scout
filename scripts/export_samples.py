@@ -1,38 +1,68 @@
 """Export two Scout runs with their briefs, clarification history, and plan decisions."""
 
 import argparse
+import csv
 import fcntl
+import io
 import json
+import math
 import os
 import sqlite3
 from contextlib import closing
+from http.client import IncompleteRead
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import monotonic, sleep
 from typing import Any, cast
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 from langgraph.checkpoint.sqlite import SqliteSaver
 from pydantic import ValidationError
 
+from talent_scout.compensation import comparable_base_pay
+from talent_scout.jobs import AshbySource
 from talent_scout.render import _text, brief_markdown
-from talent_scout.schemas import HiringRequest, MarketBrief, SearchQuery
+from talent_scout.schemas import HiringRequest, MarketBrief, Posting, SearchQuery
 
 _ROOT = Path(__file__).resolve().parents[1]
 
 
+def read_bytes(url: str, *, deadline: float | None = None) -> bytes:
+    """Retry a read-only request within the caller's time budget."""
+    if deadline is None:
+        deadline = monotonic() + 30
+    delay = 0.25
+    last_error: Exception | None = None
+    while (remaining := deadline - monotonic()) > 0:
+        try:
+            with urlopen(url, timeout=min(10.0, remaining)) as response:
+                return cast(bytes, response.read())
+        except (OSError, IncompleteRead) as error:
+            if isinstance(error, HTTPError):
+                error.close()
+                if error.code not in {408, 429} and not 500 <= error.code < 600:
+                    raise
+            last_error = error
+        sleep(max(0, min(delay, deadline - monotonic())))
+        delay = min(2.0, delay * 2)
+    raise TimeoutError("Timed out reading the Scout service. Check the connection and retry.") from last_error
+
+
 def get_json(url: str, body: dict[str, object] | None = None) -> dict[str, Any]:
-    data = json.dumps(body).encode() if body is not None else None
-    request = Request(url, data=data, headers={"Content-Type": "application/json"})
+    if body is None:
+        return cast(dict[str, Any], json.loads(read_bytes(url)))
+    request = Request(url, data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})
     with urlopen(request, timeout=10) as response:
         return cast(dict[str, Any], json.load(response))
 
 
 def settle(api: str, run: dict[str, Any], timeout: float) -> dict[str, Any]:
     deadline = monotonic() + timeout
-    while run["status"] == "running" and monotonic() < deadline:
-        sleep(1)
-        run = get_json(f"{api}/{run['id']}")
+    while run["status"] == "running" and (remaining := deadline - monotonic()) > 0:
+        sleep(min(1.0, remaining))
+        if monotonic() < deadline:
+            run = json.loads(read_bytes(f"{api}/{run['id']}", deadline=deadline))
     if run["status"] in {"failed", "running"}:
         raise RuntimeError(f"Run {run['id']} ended with status {run['status']}")
     return run
@@ -138,19 +168,95 @@ def questions_markdown(brief: MarketBrief, original: HiringRequest | None) -> st
     return "\n".join(report)
 
 
-def export(api: str, run: dict[str, Any], destination: Path, original: HiringRequest | None) -> None:
+def evidence_csv(brief: MarketBrief, snapshot: Path) -> bytes:
+    """Replay each query against the same capture and reconcile it to the actual run."""
+    source_for_boards: dict[tuple[str, ...], AshbySource] = {}
+    retained = {item.id: (number, item) for number, item in enumerate(brief.evidence, 1)}
+    postings: dict[str, Posting] = {}
+    ranks: dict[str, dict[str, int]] = {}
+    selected: dict[str, None] = {}
+    for attempt in brief.run_notes.attempts:
+        boards = tuple(dict.fromkeys([*attempt.boards, *(issue.board for issue in attempt.issues)]))
+        if boards not in source_for_boards:
+            source_for_boards[boards] = AshbySource(boards, snapshot=snapshot, max_requests=0)
+        source = source_for_boards[boards]
+        result = source.search(attempt.query.model_copy(update={"target": 500}))
+        if result.match_count != attempt.matched or len(result.postings) != attempt.matched:
+            raise ValueError("The snapshot could not reproduce every recorded query match.")
+        column = f"attempt_{attempt.attempt}_{attempt.query.days}d_match_rank"
+        ranks[column] = {post.id: rank for rank, post in enumerate(result.postings, 1)}
+        postings.update((post.id, post) for post in result.postings)
+        for post in result.postings[: attempt.query.target]:
+            if len(selected) < attempt.query.target:
+                selected[post.id] = None
+    if list(selected) != list(retained):
+        raise ValueError("The snapshot did not reproduce the retained evidence order.")
+
+    buffer = io.StringIO(newline="")
+    currency = brief.request.currency
+    writer = csv.writer(buffer, lineterminator="\n")
+    writer.writerow(
+        [
+            "retained_order",
+            *ranks,
+            "posting_id",
+            "title",
+            "employer",
+            "location",
+            "published_at",
+            "source_url",
+            "structured_pay_disclosed",
+            f"annual_{currency.lower()}_low",
+            f"annual_{currency.lower()}_high",
+            "pay_tier",
+            "skills_counted",
+        ]
+    )
+    for key, post in postings.items():
+        pay = comparable_base_pay(post, currency, brief.run_notes.attempts[0].query.location)
+        order: int | None = None
+        skills: list[str] = []
+        if key in retained:
+            order, evidence = retained[key]
+            if pay != evidence.annual_base_pay or evidence.skill_evidence is None:
+                raise ValueError("Posting-level evidence differs from the capture or is unavailable.")
+            skills = [mention.skill for mention in evidence.skill_evidence]
+        writer.writerow(
+            [
+                order,
+                *(ranking.get(key) for ranking in ranks.values()),
+                key,
+                post.title,
+                post.employer,
+                post.location,
+                post.published_at,
+                post.url,
+                str(bool(post.salaries)).lower(),
+                f"{pay.minimum:.2f}" if pay else "",
+                f"{pay.maximum:.2f}" if pay else "",
+                pay.tier if pay else "",
+                " | ".join(skills),
+            ]
+        )
+    return buffer.getvalue().encode()
+
+
+def export(
+    api: str, run: dict[str, Any], destination: Path, original: HiringRequest | None, snapshot: Path | None
+) -> None:
     if run["status"] != "completed" or not run["brief"]["evidence"]:
         raise RuntimeError(f"Run {run['id']} has no completed evidence brief")
     artifacts: dict[str, bytes] = {}
     for extension in ("json", "md"):
-        with urlopen(f"{api}/{run['id']}/brief.{extension}", timeout=10) as response:
-            artifacts[f"brief.{extension}"] = response.read()
+        artifacts[f"brief.{extension}"] = read_bytes(f"{api}/{run['id']}/brief.{extension}")
     brief = MarketBrief.model_validate_json(artifacts["brief.json"])
     if brief.model_dump(mode="json") != run["brief"] or artifacts["brief.md"].decode() != brief_markdown(
         brief
     ):
         raise RuntimeError("The two brief formats disagree with the recorded run.")
     artifacts["questions.md"] = questions_markdown(brief, original).encode()
+    if snapshot is not None:
+        artifacts["evidence.csv"] = evidence_csv(brief, snapshot)
     destination.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=destination) as staging:
         for filename, content in artifacts.items():
@@ -159,6 +265,11 @@ def export(api: str, run: dict[str, Any], destination: Path, original: HiringReq
         try:
             # Serialize concurrent exports into the same scenario directory.
             fcntl.flock(directory, fcntl.LOCK_EX)
+            old_brief = destination / "brief.json"
+            if "evidence.csv" not in artifacts and (
+                not old_brief.exists() or old_brief.read_bytes() != artifacts["brief.json"]
+            ):
+                (destination / "evidence.csv").unlink(missing_ok=True)
             for filename in artifacts:
                 (Path(staging) / filename).replace(destination / filename)
         finally:
@@ -190,12 +301,19 @@ def main() -> None:
     parser.add_argument("--clear-id")
     parser.add_argument("--clarified-id")
     parser.add_argument(
+        "--snapshot",
+        type=Path,
+        help="Replay this exact capture to export all query ranks and posting evidence.",
+    )
+    parser.add_argument(
         "--checkpoints",
         type=Path,
         help="Read original requests for existing run IDs from this local Scout checkpoint database.",
     )
     parser.add_argument("--scenario", choices=("all", "clear", "clarified"), default="all")
     args = parser.parse_args()
+    if not math.isfinite(args.timeout) or args.timeout <= 0:
+        parser.error("--timeout must be a finite positive number of seconds")
     api = f"http://127.0.0.1:{args.port}/api/runs"
     if args.scenario in {"all", "clear"}:
         run = (
@@ -212,13 +330,17 @@ def main() -> None:
         clear = settle(api, run, args.timeout) if args.clear_id else review(api, run, args.timeout)
         if clear["status"] != "completed" or clear["brief"]["run_notes"]["clarifications"]:
             raise RuntimeError("The clear request should skip clarification")
-        export(api, clear, args.output / "clear", original)
+        export(api, clear, args.output / "clear", original, args.snapshot)
     if args.scenario in {"all", "clarified"} and args.clarified_id:
         clarified = settle(api, get_json(f"{api}/{args.clarified_id}"), args.timeout)
         if clarified["status"] != "completed" or not clarified["brief"]["run_notes"]["clarifications"]:
             raise RuntimeError("The requested clarified run did not record an answer.")
         export(
-            api, clarified, args.output / "clarified", archived_request(args.checkpoints, args.clarified_id)
+            api,
+            clarified,
+            args.output / "clarified",
+            archived_request(args.checkpoints, args.clarified_id),
+            args.snapshot,
         )
     elif args.scenario in {"all", "clarified"}:
         run = get_json(api, {"role": "Engineer", "location": "New York"})
@@ -235,7 +357,7 @@ def main() -> None:
         clarified = review(api, resumed, args.timeout, edit=True)
         if clarified["id"] != paused["id"]:
             raise RuntimeError("The investigation resumed on the wrong thread")
-        export(api, clarified, args.output / "clarified", original)
+        export(api, clarified, args.output / "clarified", original, args.snapshot)
 
 
 if __name__ == "__main__":

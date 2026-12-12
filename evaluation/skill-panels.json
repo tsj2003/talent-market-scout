@@ -1,0 +1,91 @@
+{
+  "capture_sha256": "18fffdd4e2e41c2e2a51b206ed616db10019afa3e85f6757fc91104c124f7b94",
+  "panels": {
+    "original": {
+      "ashby:openai:e9cf36bb-7663-4dd7-a3a4-f18628bb4703": [
+        [
+          "distributed systems"
+        ],
+        [
+          "compiler",
+          "compilers",
+          "compilation"
+        ]
+      ],
+      "ashby:openai:d7dfc19d-e508-4522-91fa-e31c3b612a47": [
+        [
+          "python"
+        ],
+        [
+          "typescript"
+        ]
+      ],
+      "ashby:openai:5b9d3824-12a3-4574-9d85-932b690ad43f": [
+        [
+          "python"
+        ],
+        [
+          "oauth",
+          "oauth 2.0",
+          "oauth2"
+        ]
+      ],
+      "ashby:notion:6cc63b00-3a79-4f34-ae85-7b7283ecbf1d": [
+        [
+          "aws",
+          "amazon web services"
+        ],
+        [
+          "iam",
+          "identity and access management"
+        ]
+      ]
+    },
+    "additional": {
+      "ashby:ramp:baa94095-c976-46d0-8d18-25a951950714": [
+        [
+          "typography"
+        ],
+        [
+          "prototyping",
+          "prototyping in code",
+          "code prototyping",
+          "prototype"
+        ]
+      ],
+      "ashby:openai:fc5bbc77-a30c-4e7a-9acc-8a2e748545b4": [
+        [
+          "python"
+        ],
+        [
+          "data pipeline",
+          "data pipelines",
+          "data pipeline development"
+        ]
+      ],
+      "ashby:ramp:a13ae586-f4cb-4385-8822-c42b9b54ed74": [
+        [
+          "javascript",
+          "js",
+          "javascript fundamentals"
+        ],
+        [
+          "react",
+          "reactjs"
+        ]
+      ],
+      "ashby:notion:06e1d3a8-2706-4ed9-9fe6-8b69607de18e": [
+        [
+          "incident response"
+        ],
+        [
+          "detection engineering",
+          "detection and response engineering",
+          "detection authoring",
+          "detection tuning",
+          "threat detection"
+        ]
+      ]
+    }
+  }
+}

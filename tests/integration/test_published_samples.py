@@ -96,6 +96,13 @@ def test_posting_evidence_and_metrics(sample: tuple[Path, MarketBrief]) -> None:
             posting.location,
             posting.published_at.isoformat(),
         )
+        # Current briefs carry the per-post details alongside each independently exported CSV row.
+        if posting.skill_evidence is not None:
+            assert row["skills_counted"] == " | ".join(item.skill for item in posting.skill_evidence)
+            pay_source = posting.annual_base_pay
+            assert row["annual_usd_low"] == (f"{pay_source.minimum:.2f}" if pay_source else "")
+            assert row["annual_usd_high"] == (f"{pay_source.maximum:.2f}" if pay_source else "")
+            assert row["pay_tier"] == (pay_source.tier if pay_source else "")
     assert selected == [row["posting_id"] for row in retained]
     metrics = brief.metrics
     assert len(retained) == metrics.postings == brief.run_notes.postings_analyzed
@@ -121,10 +128,15 @@ def test_posting_evidence_and_metrics(sample: tuple[Path, MarketBrief]) -> None:
     assert [pay.p25, pay.median, pay.p75] == [round(value, 2) for value in quartiles]
     assert brief.recommendations.salary_band == pay
     assert brief.recommendations.lead_skills == [item.name for item in metrics.skills[:4] if item.count >= 2]
+    skill_support = skilled
+    if all(posting.skill_evidence is not None for posting in brief.evidence):
+        skill_support = [
+            row for row in skilled if metrics.skills[0].name in row["skills_counted"].split(" | ")
+        ]
     citations = {item.key: item.posting_ids for item in brief.insights}
     assert citations == {
         "demand": selected,
         "compensation": [row["posting_id"] for row in comparable],
-        "skills": [row["posting_id"] for row in skilled],
+        "skills": [row["posting_id"] for row in skill_support],
     }
     assert all(item.evidence_count == len(item.posting_ids) for item in brief.insights)

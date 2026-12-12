@@ -1,16 +1,70 @@
 """Exercise the sample exporter against the real local graph, API, and checkpoints."""
 
+import csv
 import json
 import subprocess
 import sys
+from datetime import date
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from importlib import import_module
+from io import StringIO
 from pathlib import Path
+from threading import Thread
+from urllib.error import HTTPError
 from urllib.parse import urlsplit
 from urllib.request import urlopen
 
-from talent_scout.schemas import HiringRequest, MarketBrief
+import pytest
+
+from talent_scout.analysis import create_brief
+from talent_scout.jobs import AshbySource
+from talent_scout.schemas import HiringRequest, MarketBrief, SearchAttempt, SearchQuery
 from talent_scout.service import Service
 
 _EXPORTER = Path(__file__).resolve().parents[2] / "scripts" / "export_samples.py"
+
+
+def test_exporter_retries_only_transient_reads(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.syspath_prepend(str(_EXPORTER.parent))
+    exporter = import_module("export_samples")
+    requests: list[str] = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            requests.append(self.path)
+            if self.path == "/gone":
+                self.send_error(404)
+            elif requests.count(self.path) == 1:
+                self.send_error(503)
+            else:
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(b'{"status":"completed"}')
+
+        def do_POST(self) -> None:
+            requests.append(self.path)
+            self.send_error(503)
+
+        def log_message(self, format: str, *args: object) -> None:
+            return None
+
+    with HTTPServer(("127.0.0.1", 0), Handler) as server:
+        thread = Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            url = f"http://127.0.0.1:{server.server_port}"
+            assert exporter.get_json(url + "/status") == {"status": "completed"}
+            assert exporter.read_bytes(url + "/brief.md") == b'{"status":"completed"}'
+            with pytest.raises(HTTPError) as missing:
+                exporter.get_json(url + "/gone")
+            assert missing.value.code == 404
+            with pytest.raises(HTTPError) as unavailable:
+                exporter.get_json(url + "/approve", {"version": 1})
+            assert unavailable.value.code == 503
+            assert requests == ["/status", "/status", "/brief.md", "/brief.md", "/gone", "/approve"]
+        finally:
+            server.shutdown()
+            thread.join()
 
 
 def export_command(app_url: str, output: Path, *args: str) -> list[str]:
@@ -23,6 +77,48 @@ def export_command(app_url: str, output: Path, *args: str) -> list[str]:
         str(output),
         *args,
     ]
+
+
+def test_ledger_replays_only_the_run_boards_and_requires_identical_matches(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.syspath_prepend(str(_EXPORTER.parent))
+    exporter = import_module("export_samples")
+    query = SearchQuery(
+        titles=["Data Engineer"], location="Denver", days=30, target=1, as_of=date(2026, 12, 12)
+    )
+
+    def fetch(board: str, timeout: float) -> object:
+        return {
+            "apiVersion": "1",
+            "jobs": [
+                {
+                    "title": "Data Engineer",
+                    "isListed": True,
+                    "location": "Denver",
+                    "publishedAt": "2026-12-10T10:00:00Z",
+                    "jobUrl": f"https://jobs.ashbyhq.com/{board}/test-job",
+                    "descriptionPlain": "Required skills: Python and SQL.",
+                }
+            ],
+        }
+
+    capture = tmp_path / "two-boards.json"
+    AshbySource(("notion", "ramp"), fetch=fetch).stage(capture)
+    result = AshbySource(("ramp",), snapshot=capture).search(query)
+    assert result.match_count == 1
+    attempt = SearchAttempt(
+        attempt=1, query=query, source=result.source, boards=result.boards, matched=1, added=1, choice="model"
+    )
+    brief = create_brief(
+        HiringRequest(role="Data Engineer", location="Denver"), result.postings, [attempt], [], [], []
+    )
+    rows = list(csv.DictReader(StringIO(exporter.evidence_csv(brief, capture).decode())))
+    assert [(row["retained_order"], row["posting_id"], row["skills_counted"]) for row in rows] == [
+        ("1", "ashby:ramp:test-job", "Python | SQL"),
+    ]
+    with pytest.raises(ValueError, match="could not reproduce"):
+        exporter.evidence_csv(brief, tmp_path / "missing.json")
 
 
 def test_export_fresh_and_archived_runs(app_url: str, service: Service, tmp_path: Path) -> None:

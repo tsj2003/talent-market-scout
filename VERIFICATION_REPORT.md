@@ -6,13 +6,13 @@ Verification was performed on macOS arm64 with Python 3.12.13 and Playwright Chr
 
 | Check | Coverage |
 | --- | --- |
-| `make test` | 50 tests, including 21 unit, 23 integration, and 6 Playwright cases. One test processes 205 postings in batches of at most six. Another synchronizes three live workers at a barrier and verifies the final merge after one worker returns malformed output. |
+| `make test` | 56 tests passed, including 21 unit, 29 integration, and 6 Playwright cases. Six integration cases exercise the sample exporter and reconcile the published artifacts. Other cases process 205 postings in batches of at most six and verify the merge when one of three concurrent workers returns malformed output. |
 | `make verify` | Test suite, Ruff lint and formatting, strict mypy on the application, tests, scripts and deployment supervisor, JavaScript syntax, wheel and source build. |
 | Cross-run currency | Stock LangGraph reads the persisted item after a service restart. Tests cover atomic rollback, concurrent run admission, idempotent retries, legacy data, browser isolation, stale tabs, delayed browser initialization, and exported compensation in the effective currency. |
 | macOS outbound policy | A connection attempt to a non-loopback documentation address returned permission denied. The loopback browser and API tests completed under the policy. |
 | Live source capture | Eight allowlisted Ashby boards returned 1,632 normalized postings, with zero source issues. Snapshot replay verified the same capture with the external transport disabled. |
 
-The automated tests use invented postings and a controlled model interface. The [sample briefs](samples/) exercise production HTTP and Ollama with current source records. The [2:22 recording](DEMO.md) exercises both review steps using a saved capture of real postings. FFmpeg decoded the full H.264 video and AAC audio without errors. Both recorded runs used Qwen to choose searches and used keyword fallback for some skill extraction.
+Workflow tests use invented postings and a controlled model interface. The published-sample tests read the committed artifacts from two live Ashby and Ollama investigations. The 2:22 walkthrough exercises both review steps using a saved capture of real postings. FFmpeg decoded the full H.264 video and AAC audio. Both video runs used Qwen to choose searches and used keyword fallback for some skill extraction. [Sample index](samples/README.md) · [Walkthrough](DEMO.md)
 
 ## Deployment check
 
@@ -24,12 +24,16 @@ The standalone Hugging Face Space serves the launch link. A Cloudflare tunnel ca
 
 ## Live sample evidence
 
-| Scenario | Search windows | Full matches | Analyzed | Comparable USD pay |
-| --- | --- | --- | --- | --- |
-| Software Engineer in San Francisco | 21 days | 18 | 12 | 10 |
-| Engineer in New York, clarified to Software Engineer in New York City | 19 and 43 days | 20 | 12 | 9 |
+| Original intake | Clarification questions | Search window and matches | Analyzed | Comparable USD pay | Median annual USD base pay |
+| --- | ---: | --- | ---: | ---: | ---: |
+| Software Engineer, San Francisco | 0 | 21 days → 18 | 12 | 10 | 336,000 |
+| Engineer, New York | 2 | 19 days → 7, then 43 days → 20 | 12 | 9 | 312,500 |
 
-Every search was selected by Qwen through the bound LangChain tool. All eight configured boards responded on both runs. Both exports passed Pydantic validation, their Markdown matched the same brief, and every insight's evidence references were present. The San Francisco sample accepted the proposed plan. The New York sample records both clarification answers and a change to the initial lookback from 30 to 28 days on the same thread.
+The original SQLite checkpoints establish the submitted role and location, questions, answers and plan decisions. San Francisco approved the proposal. New York narrowed the scope to Software Engineer in New York City and changed the initial lookback from 30 to 28 days. The exported JSON agrees with each stored final brief, and its Markdown is an exact match for the renderer. [San Francisco review](samples/clear/questions.md) · [New York review](samples/clarified/questions.md)
+
+Replaying the three actual queries against a separate same-day capture of 1,632 postings reproduced their match counts and retained IDs in order. Each CSV records all matches by query and marks the 12 analyzed postings. Their pay ranges and counted skills come from the original checkpoints. Recalculating the summaries reproduced the salary bands, employer and skill rankings, recency, disclosure counts and insight citations. [San Francisco posting evidence](samples/clear/evidence.csv) · [New York posting evidence](samples/clarified/evidence.csv)
+
+The Markdown write-up rendered on one Letter page and one A4 page at 11-point body type with 0.8-inch margins. [One-page write-up](WRITEUP.md)
 
 ## Skills applied
 

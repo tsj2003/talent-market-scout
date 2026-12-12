@@ -1,14 +1,22 @@
-"""Run two public-posting scenarios against a local Scout and export their briefs."""
+"""Export two Scout runs with their briefs, clarification history, and plan decisions."""
 
 import argparse
+import fcntl
 import json
+import os
+import sqlite3
+from contextlib import closing
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from time import monotonic, sleep
 from typing import Any, cast
 from urllib.request import Request, urlopen
 
-from talent_scout.render import brief_markdown
-from talent_scout.schemas import MarketBrief
+from langgraph.checkpoint.sqlite import SqliteSaver
+from pydantic import ValidationError
+
+from talent_scout.render import _text, brief_markdown
+from talent_scout.schemas import HiringRequest, MarketBrief, SearchQuery
 
 _ROOT = Path(__file__).resolve().parents[1]
 
@@ -46,19 +54,115 @@ def review(api: str, run: dict[str, Any], timeout: float, *, edit: bool = False)
     return approved
 
 
-def export(api: str, run: dict[str, Any], destination: Path) -> None:
+def archived_request(path: Path | None, run_id: str) -> HiringRequest | None:
+    if path is None:
+        return None
+    try:
+        with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)) as db:
+            records = list(
+                SqliteSaver(db).list(
+                    {"configurable": {"thread_id": run_id, "checkpoint_ns": ""}},
+                    filter={"source": "input", "step": -1},
+                    limit=1,
+                )
+            )
+            if not records:
+                raise RuntimeError(f"The checkpoint archive has no initial input for run {run_id}.")
+            initial = records[0].checkpoint["channel_values"]["__start__"]
+            return HiringRequest.model_validate(initial["request"])
+    except sqlite3.Error as exc:
+        raise RuntimeError(f"Could not read the Scout checkpoint archive at {path}.") from exc
+    except (KeyError, TypeError, ValidationError):
+        raise RuntimeError(f"The archived input for run {run_id} has an invalid request schema.") from None
+
+
+def plan_fields(plan: SearchQuery) -> dict[str, str]:
+    return {
+        "Job titles": ", ".join(plan.titles),
+        "Location": plan.location,
+        "Work mode": plan.work_mode,
+        "Seniority": plan.seniority or "Any",
+        "Initial lookback": f"{plan.days} days",
+        "Posting target": str(plan.target),
+        "Reference date": plan.as_of.isoformat(),
+    }
+
+
+def questions_markdown(brief: MarketBrief, original: HiringRequest | None) -> str:
+    report = [
+        "# Questions and answers",
+        "",
+        "| Request | Role | Location |",
+        "| --- | --- | --- |",
+    ]
+    for label, request in (("Submitted", original), ("Final", brief.request)):
+        role, location = (
+            ("Unavailable", "Unavailable")
+            if request is None
+            else (
+                _text(request.role) or "(blank)",
+                _text(request.location) or "(blank)",
+            )
+        )
+        report.append(f"| {label} | {role} | {location} |")
+    if original is None:
+        report += ["", "The original intake checkpoint was unavailable for this export."]
+    report += ["", "## Clarification", ""]
+    if brief.run_notes.clarifications:
+        for number, exchange in enumerate(brief.run_notes.clarifications, start=1):
+            report += [
+                f"{number}. **{_text(exchange.question.prompt)}**",
+                "",
+                f"   **Answer** · {_text(exchange.answer) or '(blank)'}",
+                "",
+            ]
+    else:
+        report += ["The agent asked no clarifying questions.", ""]
+    report += ["## Search plan review", ""]
+    approval = brief.run_notes.approval
+    if approval is None:
+        report.append("This run has no recorded plan decision.")
+    elif approval.action == "approve":
+        report.append("The reviewer approved the proposed plan before fetching postings.")
+    else:
+        report.append("The reviewer edited and approved the plan before fetching postings.")
+        before, after = plan_fields(approval.proposed), plan_fields(approval.approved)
+        changes = [
+            f"| {label} | {_text(value)} | {_text(after[label])} |"
+            for label, value in before.items()
+            if after[label] != value
+        ]
+        if changes:
+            report += ["", "| Setting | Proposed | Approved |", "| --- | --- | --- |", *changes]
+    report += ["", "[Final brief](brief.md) · [Structured run notes](brief.json)", ""]
+    return "\n".join(report)
+
+
+def export(api: str, run: dict[str, Any], destination: Path, original: HiringRequest | None) -> None:
     if run["status"] != "completed" or not run["brief"]["evidence"]:
         raise RuntimeError(f"Run {run['id']} has no completed evidence brief")
     artifacts: dict[str, bytes] = {}
     for extension in ("json", "md"):
         with urlopen(f"{api}/{run['id']}/brief.{extension}", timeout=10) as response:
-            artifacts[extension] = response.read()
-    brief = MarketBrief.model_validate_json(artifacts["json"])
-    if brief.model_dump(mode="json") != run["brief"] or artifacts["md"].decode() != brief_markdown(brief):
+            artifacts[f"brief.{extension}"] = response.read()
+    brief = MarketBrief.model_validate_json(artifacts["brief.json"])
+    if brief.model_dump(mode="json") != run["brief"] or artifacts["brief.md"].decode() != brief_markdown(
+        brief
+    ):
         raise RuntimeError("The two brief formats disagree with the recorded run.")
+    artifacts["questions.md"] = questions_markdown(brief, original).encode()
     destination.mkdir(parents=True, exist_ok=True)
-    for extension, content in artifacts.items():
-        (destination / f"brief.{extension}").write_bytes(content)
+    with TemporaryDirectory(dir=destination) as staging:
+        for filename, content in artifacts.items():
+            (Path(staging) / filename).write_bytes(content)
+        directory = os.open(destination, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            # Serialize concurrent exports into the same scenario directory.
+            fcntl.flock(directory, fcntl.LOCK_EX)
+            for filename in artifacts:
+                (Path(staging) / filename).replace(destination / filename)
+        finally:
+            os.close(directory)
     print(
         json.dumps(
             {
@@ -76,10 +180,20 @@ def export(api: str, run: dict[str, Any], destination: Path) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--port", type=int, default=8765)
-    parser.add_argument("--output", type=Path, default=_ROOT / "samples")
+    parser.add_argument(
+        "--output",
+        type=Path,
+        default=_ROOT / "data" / "sample-exports",
+        help="Export directory (default: data/sample-exports).",
+    )
     parser.add_argument("--timeout", type=float, default=720)
     parser.add_argument("--clear-id")
     parser.add_argument("--clarified-id")
+    parser.add_argument(
+        "--checkpoints",
+        type=Path,
+        help="Read original requests for existing run IDs from this local Scout checkpoint database.",
+    )
     parser.add_argument("--scenario", choices=("all", "clear", "clarified"), default="all")
     args = parser.parse_args()
     api = f"http://127.0.0.1:{args.port}/api/runs"
@@ -89,18 +203,26 @@ def main() -> None:
             if args.clear_id
             else get_json(api, {"role": "Software Engineer", "location": "San Francisco"})
         )
-        print(f"Started clear run {run['id']}", flush=True)
+        print(f"Exporting clear run {run['id']}", flush=True)
+        original = (
+            archived_request(args.checkpoints, args.clear_id)
+            if args.clear_id
+            else HiringRequest.model_validate(run["request"])
+        )
         clear = settle(api, run, args.timeout) if args.clear_id else review(api, run, args.timeout)
         if clear["status"] != "completed" or clear["brief"]["run_notes"]["clarifications"]:
             raise RuntimeError("The clear request should skip clarification")
-        export(api, clear, args.output / "clear")
+        export(api, clear, args.output / "clear", original)
     if args.scenario in {"all", "clarified"} and args.clarified_id:
         clarified = settle(api, get_json(f"{api}/{args.clarified_id}"), args.timeout)
         if clarified["status"] != "completed" or not clarified["brief"]["run_notes"]["clarifications"]:
             raise RuntimeError("The requested clarified run did not record an answer.")
-        export(api, clarified, args.output / "clarified")
+        export(
+            api, clarified, args.output / "clarified", archived_request(args.checkpoints, args.clarified_id)
+        )
     elif args.scenario in {"all", "clarified"}:
         run = get_json(api, {"role": "Engineer", "location": "New York"})
+        original = HiringRequest.model_validate(run["request"])
         print(f"Started ambiguous run {run['id']}", flush=True)
         paused = settle(api, run, args.timeout)
         if paused["status"] != "awaiting_input":
@@ -113,7 +235,7 @@ def main() -> None:
         clarified = review(api, resumed, args.timeout, edit=True)
         if clarified["id"] != paused["id"]:
             raise RuntimeError("The investigation resumed on the wrong thread")
-        export(api, clarified, args.output / "clarified")
+        export(api, clarified, args.output / "clarified", original)
 
 
 if __name__ == "__main__":

@@ -1,23 +1,21 @@
 # Talent Market Scout design notes
 
-## Architecture
+## Architecture and evidence
 
-A typed LangGraph state carries the hiring request, questions and answers, proposed and approved search plan, attempted queries, normalized postings, batch results and final Pydantic brief. A model selects a bounded option on a LangChain jobs tool. Python searches the configured employer boards and records the matching and retained counts. Sparse results can trigger two progressively wider searches. Each insight links back to its evidence IDs. [Graph and state fields](ARCHITECTURE.md)
+A hiring reviewer needs to know which postings support a recommendation. The LangGraph `StateGraph` keeps the request, clarification history, search plan, attempts, retained postings and skill observations in typed state. Qwen chooses a permitted search through the bound `search_jobs` tool. If the result falls short of the posting target, a conditional edge can widen the search up to twice. Recording each query and match count explains how the sample was selected. [Graph and state fields](ARCHITECTURE.md)
 
-LangGraph’s Send API distributes batches of up to six postings to three concurrent workers by default. Each worker asks the local model for posting IDs, skills and verbatim quotes. The graph checks the quotes and merges batch results by source position. Python calculates the reported demand, salary percentiles, skill counts and confidence labels from the evidence. JSON and Markdown come from the same validated brief.
-
-A SQLite-backed LangGraph Store remembers the reviewer’s currency across distinct threads. The service freezes the effective currency when it accepts a run. A later preference change affects future requests and preserves the meaning of existing compensation figures.
+LangGraph’s `Send` dispatches batches of up to six postings to as many as three workers at once. The model supplies a posting ID and a supporting quote for each proposed skill. Python checks the quotes, counts each skill once per posting and computes pay percentiles from annualized salary midpoints. Both exports render the same Pydantic brief, including the posting IDs behind each insight.
 
 ## Human review
 
-An ambiguous role or location triggers one or two focused questions. A vague answer can lead to another question. Every new run then pauses with its title variants, geography, work mode, seniority, initial lookback and target. The reviewer can approve the proposal or edit it before the first fetch. Planning freezes the reference date when it creates the proposal. The graph reuses it after approval, restart and any search expansion.
+Software Engineer in San Francisco skipped clarification and went straight to plan approval. Engineer in New York triggered questions about discipline and geography. The reviewer specified Software Engineer in New York City and shortened the proposed initial lookback from 30 to 28 days before the first fetch. [Both sample runs](samples/README.md)
 
-The browser polls the same run URL. Each submission names its observed revision. The worker binds the decision to a pending interrupt and invokes `Command(resume=...)` on the original SQLite-backed thread. Run notes preserve the clarification history, proposed and approved scopes, actual queries and fallbacks.
+Each pause calls `interrupt()`. SQLite saves the checkpoint under the run ID. The browser submits answers or plan approval with the revision it saw, and the worker invokes `Command(resume=...)` on that thread. Reloading the page recovers the pending review. Repeated submissions are safe, and the API rejects conflicting edits from stale tabs. A separate LangGraph Store carries currency across threads. Each run keeps the currency it started with.
 
 ## Failure modes
 
-The configured Ashby boards favor technology employers. Reposts can look recent and English title matching can miss relevant jobs. Salary figures describe only comparable advertised base pay. The outlook uses observed demand and lacks candidate supply. A model can miss a skill beyond the excerpt or misinterpret qualification language. A malformed structured reply receives one retry. A failed batch uses a limited skill dictionary and adds a caveat while successful batches keep their model evidence.
+The eight boards favor technology employers, and reposts can inflate recent demand. San Francisco returned 18 matches, but only 12 were analyzed and 10 had comparable USD base pay. Those ten determine its pay percentiles. Skill extraction can miss qualifications outside the excerpt. After one unsuccessful retry on malformed output, the affected batch falls back to a limited skill dictionary. The hiring outlook uses posting activity as a proxy for difficulty and lacks evidence about candidate supply. [San Francisco brief](samples/clear/brief.md)
 
 ## Next steps
 
-I would evaluate title and skill extraction against independently labeled postings, measure the additional coverage of a second licensed jobs source, and validate the outlook against time-to-fill or candidate supply data. The current system can substantiate employer activity more directly than it can substantiate hiring difficulty.
+I would first label title matches and skill mentions across several markets to measure false matches and omissions. A second jobs source would let me measure additional employer coverage after deduplication. Observed time-to-fill data would let me test whether the outlook predicts recruiting difficulty.

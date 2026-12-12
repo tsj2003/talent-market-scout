@@ -84,6 +84,6 @@ The model and provider can time out, and hardware determines latency. The brief 
 
 - [Architecture](ARCHITECTURE.md) and [requirements matrix](REQUIREMENTS_MATRIX.md)
 - [One-page write-up](WRITEUP.md)
-- [Two sample runs](samples/README.md)
+- [Two sample runs with review transcripts, JSON and Markdown briefs, and posting-level evidence](samples/README.md)
 - [Demo walkthrough](DEMO.md)
 - [Verification report](VERIFICATION_REPORT.md) and [dependency audit](DEPENDENCIES.md)

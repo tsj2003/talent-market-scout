@@ -1,5 +1,11 @@
 # Verification report
 
+## December 14 Azure deployment
+
+The direct Azure HTTPS workspace serves the application, jobs tool and local Qwen3 4B from a dedicated Ubuntu VM in Central India. The guest bootstrapped from repository revision `8ba3076`. Azure provider validation and the infrastructure preview passed. The only public inbound rules are for HTTP and HTTPS. The app and model listen on loopback. The release check passed 127 tests, Ruff, strict mypy, JavaScript validation, and both Python package builds. [Azure workspace](https://talent-scout-qfrx24yhisfgc.centralindia.cloudapp.azure.com/) · [Deployment files](deploy/azure/README.md)
+
+An anonymous Chromium session completed two San Francisco investigations. Each model-selected search found 17 matches across eight live Ashby boards with zero reported board errors. The first run used a target of one posting and an explicit EUR preference. After the worker restarted, the second run inherited EUR, paused for two clarification answers, reloaded its review, and analyzed the seven postings approved by the reviewer. A separate browser profile had no saved currency. Both JSON downloads passed Pydantic validation and both Markdown downloads matched the renderer. The second brief contained 35 skill citations. One model request reached the three-minute timeout and the brief recorded the deterministic fallback. The public check took about six minutes, including the Azure management operation between runs. [Browser check](scripts/verify_public.py)
+
 ## December 13 public release
 
 Application revision `7633e2c` passed **127 tests** in 44.39 seconds on macOS arm64 with Python 3.12.13. A separate clone of the public repository at `37ff7d1`, which includes the final samples, passed the same **127 tests** in 48.79 seconds. Both ran `make verify` with the loopback-only test sandbox. Ruff lint and formatting, strict mypy on 36 source files, JavaScript syntax, the wheel and the source distribution all passed in both checkouts. The deployed wheel’s SHA-256 was `67ae976b1f857f2f8cf3dc7bde67bbfb8e5e02678248523cc297969764a35871`. Its three browser assets matched the deployed files. [Verification commands](README.md#verify) · [Public clone revision](https://github.com/tsj2003/talent-market-scout/tree/37ff7d1) · [Release measurements](evaluation/measurements.json)

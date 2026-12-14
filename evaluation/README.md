@@ -9,7 +9,7 @@ Run `make setup` and `make verify` from the repository root. The published-sampl
 The offline suite also includes SQLite restart and resume, stale and duplicate submissions, cross-run currency memory, source failure, parallel batch failure, contradictory payloads, location-specific pay and missing evidence. The public browser check creates two real investigations on the deployed app, downloads their briefs and verifies the displayed outlook and remembered currency.
 
 ```sh
-.venv/bin/python scripts/verify_public.py https://tsjj-talent-market-scout.static.hf.space/
+.venv/bin/python scripts/verify_public.py https://talent-scout-qfrx24yhisfgc.centralindia.cloudapp.azure.com/
 ```
 
 ## Fixed skill coverage panels

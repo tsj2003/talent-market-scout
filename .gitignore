@@ -3,6 +3,7 @@
 .env.*
 !.env.example
 .venv/
+.azure/
 __pycache__/
 *.py[cod]
 *.sqlite*

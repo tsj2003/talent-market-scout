@@ -1,4 +1,6 @@
-# Public demo operations
+# Mac-hosted walkthrough deployment
+
+The assessment’s public URL now runs on Azure. This page documents the earlier Mac-hosted service. [Azure deployment and operations](azure/README.md)
 
 [Open the public launcher](https://tsjj-talent-market-scout.static.hf.space)
 

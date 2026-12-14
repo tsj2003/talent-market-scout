@@ -4,9 +4,9 @@ Enter a role and location, answer any clarification questions, and approve or ed
 
 ## Open the public demo
 
-[Launch Talent Market Scout](https://tsjj-talent-market-scout.static.hf.space/)
+[Launch Talent Market Scout](https://talent-scout-qfrx24yhisfgc.centralindia.cloudapp.azure.com/)
 
-Select **Open the workspace**. Try **Engineer** in **California**, clarify to **Software Engineer** in **San Francisco**, then review or edit the search before approving. The public demo runs the same graph with live Ashby data and Qwen3 4B. Hugging Face serves the launcher. Cloudflare forwards the app requests to a dedicated worker on the operator’s Mac. The Mac and its network connection must be available. Use the launcher when returning to the app because the tunnel address can change. [Deployment and restart instructions](deploy/README.md)
+Try **Engineer** in **California**, clarify to **Software Engineer** in **San Francisco**, then review or edit the plan before approving it. The app runs in Azure Central India. The web worker and Qwen3 4B run on the same VM, live searches read the public Ashby boards, and a managed disk stores review checkpoints and browser preferences. [Deployment and operations](deploy/azure/README.md)
 
 ## Run locally
 
@@ -68,10 +68,10 @@ make verify
 
 This runs pytest with plugin autoload disabled, Ruff lint and formatting checks, strict mypy, Node syntax checking, and wheel and source packaging. On macOS the tests run with a loopback-only sandbox. The tests exercise HTTP, LangGraph interrupts, SQLite and Playwright using synthetic postings. The app reads live Ashby boards during `capture` and when serving with `--live` or `SCOUT_JOBS_MODE=live`.
 
-To exercise the deployed workflow, run the following smoke test. It opens the public launcher in Chromium, completes two investigations, and checks that the second inherits the first run’s EUR preference. It verifies both reviews, both export formats and isolation from a fresh browser context.
+To exercise the deployed workflow, run the following smoke test. It opens the Azure app in Chromium, completes two investigations, and checks that the second inherits the first run’s EUR preference. It verifies both reviews, both export formats and isolation from a fresh browser context.
 
 ```sh
-.venv/bin/python scripts/verify_public.py https://tsjj-talent-market-scout.static.hf.space/
+.venv/bin/python scripts/verify_public.py https://talent-scout-qfrx24yhisfgc.centralindia.cloudapp.azure.com/
 ```
 
 ## Limits

@@ -91,7 +91,7 @@ The service compiles its graph with LangGraph’s native `SqliteStore`. Each bro
 
 Run admission validates the request, then checks its idempotency key and queue capacity. Within one SQLite write transaction, it calls the Store to read an inherited default or save a supplied currency and inserts the run with its effective currency. A failed insertion rolls back both changes. An identical retry returns the original run. Concurrent starts see accepted preferences in SQLite transaction order. An explicit USD and an omitted currency have different meanings for a profiled idempotent request. The worker and its resumed checkpoints use the frozen request.
 
-The server issues a 256-bit opaque cookie with a one-year lifetime, `HttpOnly` and `SameSite=Lax`. Behind the configured HTTPS origin it uses a host-only `__Host-` cookie with `Secure`. The browser sends the cookie automatically. Neither the token nor its digest appears in a run URL, brief or graph state. Reading or approving a shared run leaves the viewer’s preference intact. The public demo’s storage survives a worker restart. A new tunnel hostname has its own browser cookies.
+The server issues a 256-bit opaque cookie with a one-year lifetime, `HttpOnly` and `SameSite=Lax`. Behind the configured HTTPS origin it uses a host-only `__Host-` cookie with `Secure`. The browser sends the cookie automatically. Neither the token nor its digest appears in a run URL, brief or graph state. Reading or approving a shared run leaves the viewer’s preference intact. The Azure demo keeps the same public hostname across worker restarts and stores its SQLite files on the managed OS disk. A different deployment hostname has its own browser cookies.
 
 ## Security and operating boundary
 

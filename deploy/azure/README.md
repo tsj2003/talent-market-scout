@@ -4,6 +4,8 @@ The assessment deployment runs the web UI, LangGraph worker, SQLite checkpoints 
 
 The running app requires zero API keys. It reads listings and published compensation through Ashby’s public Job Posting API, and Ollama serves Qwen on the VM. Azure CLI sign-in is for deploying and managing the infrastructure. [Ashby Job Posting API](https://developers.ashbyhq.com/docs/public-job-posting-api)
 
+Caddy also serves the two published MP4 recordings directly from a dedicated directory. The bootstrap verifies the end-to-end recording against its pinned SHA-256 before exposing it. [End-to-end Azure run](https://talent-scout-qfrx24yhisfgc.centralindia.cloudapp.azure.com/demo/agent-run.mp4) · [Graph and code walkthrough](https://talent-scout-qfrx24yhisfgc.centralindia.cloudapp.azure.com/demo/graph-walkthrough.mp4)
+
 ## Provision
 
 Use an Azure CLI session signed into the intended credit-bearing subscription. VM compute, its managed disk and the public IPv4 address accrue charges at the subscription’s applicable rates. The default template requests two vCPUs, 8 GiB RAM and a 64 GiB Standard SSD. The region needs quota and availability for the selected size and image. The template opens incoming TCP ports 80 and 443. Azure VM Run Command manages the guest.

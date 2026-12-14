@@ -85,5 +85,5 @@ The model and provider can time out, and hardware determines latency. If the bro
 - [Architecture](ARCHITECTURE.md) and [requirements matrix](REQUIREMENTS_MATRIX.md)
 - [One-page write-up](WRITEUP.md)
 - [Two sample runs with review transcripts, JSON and Markdown briefs, and posting-level evidence](samples/README.md)
-- [Demo walkthrough](DEMO.md)
+- [Watch an end-to-end run on Azure](https://talent-scout-qfrx24yhisfgc.centralindia.cloudapp.azure.com/demo/agent-run.mp4) and [graph walkthrough](DEMO.md)
 - [Rubric evaluation](RUBRIC_EVALUATION.md), [verification report](VERIFICATION_REPORT.md) and [dependency audit](DEPENDENCIES.md)

@@ -1,6 +1,14 @@
 # Talent Scout walkthrough
 
-[Watch the 2:22 walkthrough](demo/talent-scout-walkthrough.mp4)
+## Agent running demo
+
+[Play the 1:24 end-to-end Azure recording](https://talent-scout-qfrx24yhisfgc.centralindia.cloudapp.azure.com/demo/agent-run.mp4) · [Repository copy](demo/azure-agent-run.mp4)
+
+The recording follows one live request from **Engineer in New York** through clarification, plan editing, approval, source inspection and both downloads. The first query found seven matching postings. After expanding the search, the agent found 20 and analyzed the 10 approved by the reviewer. Seven contained comparable USD pay, with a median of USD 312,500. The run notes show where the CPU-hosted model used a fallback. A caption marks the cut over the processing wait. [Live workspace](https://talent-scout-qfrx24yhisfgc.centralindia.cloudapp.azure.com/)
+
+## Graph and code walkthrough
+
+[Play the 2:22 narrated walkthrough](https://talent-scout-qfrx24yhisfgc.centralindia.cloudapp.azure.com/demo/graph-walkthrough.mp4) · [Repository copy](demo/talent-scout-walkthrough.mp4)
 
 The San Francisco request skips clarification and pauses for search-plan approval. The New York request pauses for clarification, survives a reload, then pauses again so the reviewer can edit the initial lookback to 21 days. The video follows a finding to its source postings, opens the approval history, and downloads the resulting Markdown brief. The code chapter shows the typed state, conditional edges, parallel batch dispatch, and checkpoint resume.
 

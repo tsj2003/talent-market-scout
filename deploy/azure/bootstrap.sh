@@ -90,6 +90,19 @@ if [[ ! -d $app ]]; then
     test "$(git -C "$work/source" rev-parse HEAD)" = "$revision"
     mv "$work/source" "$app"
 fi
+install -d -m 0755 "$root/public/demo"
+if ! cmp -s "$app/demo/talent-scout-walkthrough.mp4" "$root/public/demo/graph-walkthrough.mp4"; then
+    install -m 0644 "$app/demo/talent-scout-walkthrough.mp4" "$work/graph-walkthrough.mp4"
+    mv -f "$work/graph-walkthrough.mp4" "$root/public/demo/graph-walkthrough.mp4"
+fi
+media_revision=1d8fdd16978142fd68a780dc81ce620b5a96b7da
+video_sum=b0c5f4e88a93949b78abc5e28822441a12333528f5dd5a425beb6dc12d880ec9
+video="$root/public/demo/agent-run.mp4"
+if [[ ! -f $video ]] || ! printf '%s  %s\n' "$video_sum" "$video" | sha256sum --check --status; then
+    fetch "https://raw.githubusercontent.com/tsj2003/talent-market-scout/$media_revision/demo/azure-agent-run.mp4" "$video_sum" "$work/agent-run.mp4"
+    chmod 0644 "$work/agent-run.mp4"
+    mv -f "$work/agent-run.mp4" "$video"
+fi
 (
     cd "$app"
     test "$(git rev-parse HEAD)" = "$revision"
@@ -170,13 +183,24 @@ WantedBy=multi-user.target
 UNIT
 cat > "$work/Caddyfile" <<CONFIG
 {
-    admin off
+	admin off
 }
 $fqdn {
-    reverse_proxy 127.0.0.1:8765
+	@recordings path /demo/graph-walkthrough.mp4 /demo/agent-run.mp4
+	handle @recordings {
+		root * $root/public
+		file_server
+	}
+	handle {
+		reverse_proxy 127.0.0.1:8765
+	}
 }
 CONFIG
 "$tools/bin/caddy" validate --adapter caddyfile --config "$work/Caddyfile"
+restart_https=false
+if systemctl is-active --quiet talent-scout-https.service && ! cmp -s "$work/Caddyfile" "$root/Caddyfile"; then
+    restart_https=true
+fi
 install -m 0644 "$work/Caddyfile" "$root/Caddyfile"
 cat > "$work/talent-scout-https.service" <<UNIT
 [Unit]
@@ -207,6 +231,9 @@ curl -fsS --retry 12 --retry-delay 2 --retry-connrefused http://127.0.0.1:11434/
 systemctl enable --now talent-scout.service
 curl -fsS --retry 12 --retry-delay 2 --retry-connrefused http://127.0.0.1:8765/api/preferences > /dev/null
 systemctl enable --now talent-scout-https.service
+if [[ $restart_https == true ]]; then
+    systemctl restart talent-scout-https.service
+fi
 printf '%s\n' "$fqdn" > "$root/origin"
 # Succeed only once the upstream and a publicly trusted certificate are both ready.
 for ((attempt=0; attempt<45; attempt++)); do
